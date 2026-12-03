@@ -1,3 +1,7 @@
 <ion-app>
+  <div class="mt-offline-banner" *ngIf="isOffline" role="status" aria-live="polite">
+    <ion-icon aria-hidden="true" name="cloud-offline-outline"></ion-icon>
+    <span>{{ offlineBannerText }}</span>
+  </div>
   <ion-router-outlet></ion-router-outlet>
 </ion-app>

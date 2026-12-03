@@ -13,27 +13,37 @@
         <button type="button" class="admin-lang-btn" (click)="toggleLanguage()">{{ language }}</button>
         <button type="button" class="admin-back-btn" (click)="goBackToApp()">
           <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
-          {{ language === 'BM' ? 'Kembali ke Aplikasi' : 'Back to App' }}
+          {{ language === 'BM' ? 'Kembali ke aplikasi' : 'Back to app' }}
         </button>
       </div>
     </header>
 
     <div class="admin-layout">
       <!-- Navigation Rail / Tabs -->
-      <nav class="admin-sidebar" aria-label="Admin sections">
+      <nav class="admin-sidebar" [attr.aria-label]="language === 'BM' ? 'Bahagian pentadbiran' : 'Admin sections'">
         <button type="button" [class.active]="activeSection === 'locations'" (click)="activeSection = 'locations'">
           <ion-icon name="location-outline" aria-hidden="true"></ion-icon>
-          <span>{{ language === 'BM' ? 'Pengesahan Lokasi' : 'Location Verification' }}</span>
+          <span>{{ language === 'BM' ? 'Pengesahan lokasi' : 'Location verification' }}</span>
           <em *ngIf="needsReviewCount > 0">{{ needsReviewCount }}</em>
+        </button>
+        <button type="button" [class.active]="activeSection === 'news'" (click)="activeSection = 'news'">
+          <ion-icon name="newspaper-outline" aria-hidden="true"></ion-icon>
+          <span>{{ language === 'BM' ? 'CMS Berita & Media' : 'News & Media CMS' }}</span>
+          <em *ngIf="newsArticles.length > 0">{{ newsArticles.length }}</em>
+        </button>
+        <button type="button" [class.active]="activeSection === 'stories'" (click)="activeSection = 'stories'">
+          <ion-icon name="book-outline" aria-hidden="true"></ion-icon>
+          <span>{{ language === 'BM' ? 'Kisah warisan' : 'Heritage stories' }}</span>
+          <em *ngIf="destinationsWithStoriesCount > 0">{{ destinationsWithStoriesCount }}</em>
         </button>
         <button type="button" [class.active]="activeSection === 'community'" (click)="activeSection = 'community'">
           <ion-icon name="chatbubbles-outline" aria-hidden="true"></ion-icon>
-          <span>{{ language === 'BM' ? 'Moderasi Komuniti' : 'Community Moderation' }}</span>
+          <span>{{ language === 'BM' ? 'Moderasi komuniti' : 'Community moderation' }}</span>
           <em *ngIf="communityTips.length > 0">{{ communityTips.length }}</em>
         </button>
         <button type="button" [class.active]="activeSection === 'verifications'" (click)="activeSection = 'verifications'">
           <ion-icon name="checkmark-done-outline" aria-hidden="true"></ion-icon>
-          <span>{{ language === 'BM' ? 'Rekod Pengakap' : 'Scout Submissions' }}</span>
+          <span>{{ language === 'BM' ? 'Rekod pengakap' : 'Scout submissions' }}</span>
           <em *ngIf="verificationSubmissions.length > 0">{{ verificationSubmissions.length }}</em>
         </button>
       </nav>
@@ -72,12 +82,12 @@
               [(ngModel)]="searchQuery"
               [placeholder]="language === 'BM' ? 'Cari lokasi, negeri atau kategori...' : 'Search location, state, or category...'"
             >
-            <select [(ngModel)]="statusFilter" aria-label="Filter by status">
+            <select [(ngModel)]="statusFilter" [attr.aria-label]="language === 'BM' ? 'Tapis mengikut status' : 'Filter by status'">
               <option value="All">{{ language === 'BM' ? 'Semua status' : 'All statuses' }}</option>
-              <option value="Needs Review">Needs Review</option>
-              <option value="Verified">Verified</option>
-              <option value="Conflict">Conflict</option>
-              <option value="Rejected">Rejected</option>
+              <option value="Needs Review">{{ language === 'BM' ? 'Perlu semakan' : 'Needs review' }}</option>
+              <option value="Verified">{{ language === 'BM' ? 'Disahkan' : 'Verified' }}</option>
+              <option value="Conflict">{{ language === 'BM' ? 'Konflik' : 'Conflict' }}</option>
+              <option value="Rejected">{{ language === 'BM' ? 'Ditolak' : 'Rejected' }}</option>
             </select>
           </div>
 
@@ -125,7 +135,7 @@
                   ✓ {{ language === 'BM' ? 'Luluskan' : 'Approve' }}
                 </button>
                 <button type="button" class="btn-conflict" (click)="updateLocationStatus(selectedLocation, 'Conflict')">
-                  ! {{ language === 'BM' ? 'Konflik' : 'Flag Conflict' }}
+                  ! {{ language === 'BM' ? 'Konflik' : 'Flag conflict' }}
                 </button>
                 <button type="button" class="btn-reject" (click)="updateLocationStatus(selectedLocation, 'Rejected')">
                   × {{ language === 'BM' ? 'Tolak' : 'Reject' }}
@@ -135,7 +145,178 @@
           </div>
         </ng-container>
 
-        <!-- Section 2: Community Moderation -->
+        <!-- Section 2: News & Media CMS (tourism_news) -->
+        <ng-container *ngIf="activeSection === 'news'">
+          <div class="admin-heading">
+            <h1>{{ language === 'BM' ? 'Penerbitan Berita & Media' : 'Tourism Malaysia News & Media CMS' }}</h1>
+            <p>{{ language === 'BM' ? 'Terbitkan siaran media dwibahasa dan artikel VM2026 terus ke Firestore dan Tab Teroka.' : 'Publish bilingual press releases and VM2026 media features directly to Firestore and the Explore tab.' }}</p>
+          </div>
+
+          <div class="admin-split cms-split">
+            <section class="admin-table-card">
+              <div class="cms-section-head">
+                <strong>{{ language === 'BM' ? 'Artikel Diterbitkan' : 'Published articles' }} ({{ newsArticles.length }})</strong>
+                <button type="button" class="mt-secondary cms-small-btn" (click)="resetNewsDraft()">
+                  + {{ language === 'BM' ? 'Artikel baharu' : 'New article' }}
+                </button>
+              </div>
+              <div class="loc-row" *ngFor="let art of newsArticles" [class.selected]="editingNewsId === art.id" (click)="editNewsArticle(art)">
+                <div class="loc-main">
+                  <strong>{{ art.title[language] }}</strong>
+                  <small>{{ art.date }} · {{ art.datelineCity }} · {{ art.badge[language] }}</small>
+                </div>
+                <button type="button" class="cms-delete-btn" [attr.aria-label]="(language === 'BM' ? 'Padam ' : 'Delete ') + art.title[language]" (click)="$event.stopPropagation(); deleteNews(art)">
+                  <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
+                </button>
+              </div>
+            </section>
+
+            <aside class="admin-inspector cms-form-card">
+              <h2>{{ editingNewsId ? (language === 'BM' ? 'Sunting artikel berita' : 'Edit news article') : (language === 'BM' ? 'Terbitkan artikel baharu' : 'Publish new article') }}</h2>
+              <div class="cms-form-grid">
+                <label>
+                  <span>Title (EN) *</span>
+                  <input type="text" [(ngModel)]="newsDraft.titleEn" placeholder="Visit Malaysia 2026 eco-rail expansion...">
+                </label>
+                <label>
+                  <span>Tajuk (BM)</span>
+                  <input type="text" [(ngModel)]="newsDraft.titleBm" placeholder="Peluasan laluan eko-rel Tahun Melawat Malaysia 2026...">
+                </label>
+                <div class="cms-row-2">
+                  <label>
+                    <span>{{ language === 'BM' ? 'Kategori' : 'Category' }}</span>
+                    <select [(ngModel)]="newsDraft.category">
+                      <option value="media">{{ language === 'BM' ? 'Siaran Media' : 'Media release' }}</option>
+                      <option value="trade">{{ language === 'BM' ? 'Rakan Industri' : 'Trade friends' }}</option>
+                      <option value="publication">{{ language === 'BM' ? 'Penerbitan' : 'Publication' }}</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>{{ language === 'BM' ? 'Tarikh' : 'Date' }}</span>
+                    <input type="date" [(ngModel)]="newsDraft.date">
+                  </label>
+                </div>
+                <div class="cms-row-2">
+                  <label>
+                    <span>{{ language === 'BM' ? 'Bandar dateline' : 'Dateline city' }}</span>
+                    <input type="text" [(ngModel)]="newsDraft.datelineCity" placeholder="PUTRAJAYA">
+                  </label>
+                  <label>
+                    <span>{{ language === 'BM' ? 'Negeri berkaitan' : 'Related state' }}</span>
+                    <select [(ngModel)]="newsDraft.relatedState">
+                      <option *ngFor="let st of malaysiaStates.slice(1)" [value]="st">{{ st }}</option>
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  <span>{{ language === 'BM' ? 'URL imej muka depan' : 'Cover image URL' }}</span>
+                  <input type="text" [(ngModel)]="newsDraft.image" placeholder="assets/mytravel/melaka.png">
+                </label>
+                <label>
+                  <span>Excerpt (EN) *</span>
+                  <textarea rows="2" [(ngModel)]="newsDraft.excerptEn" placeholder="Short summary shown on Explore News cards..."></textarea>
+                </label>
+                <label>
+                  <span>Ringkasan (BM)</span>
+                  <textarea rows="2" [(ngModel)]="newsDraft.excerptBm" placeholder="Ringkasan pendek di kad Berita Teroka..."></textarea>
+                </label>
+                <label>
+                  <span>Full body (EN)</span>
+                  <textarea rows="4" [(ngModel)]="newsDraft.bodyEn" placeholder="Full press release paragraphs (separate paragraphs with a blank line)..."></textarea>
+                </label>
+                <label>
+                  <span>Kandungan penuh (BM)</span>
+                  <textarea rows="3" [(ngModel)]="newsDraft.bodyBm" placeholder="Perenggan siaran media penuh..."></textarea>
+                </label>
+              </div>
+              <div class="cms-actions">
+                <button type="button" class="mt-primary" (click)="publishNews()">
+                  {{ editingNewsId ? (language === 'BM' ? 'Kemas kini artikel' : 'Update article') : (language === 'BM' ? 'Terbitkan berita' : 'Publish article') }}
+                </button>
+                <button type="button" class="mt-secondary" (click)="resetNewsDraft()">
+                  {{ language === 'BM' ? 'Set semula' : 'Reset' }}
+                </button>
+              </div>
+            </aside>
+          </div>
+        </ng-container>
+
+        <!-- Section 3: Heritage Stories CMS (attdatas) -->
+        <ng-container *ngIf="activeSection === 'stories'">
+          <div class="admin-heading">
+            <h1>{{ language === 'BM' ? 'Editor Kisah Warisan & Destinasi' : 'Destination Heritage Stories CMS' }}</h1>
+            <p>{{ language === 'BM' ? 'Kemas kini kisah latar belakang dwibahasa, waktu operasi dan hab transit untuk semua 16 negeri.' : 'Edit bilingual background stories, opening hours, and transit hubs across all 16 Malaysian states & territories.' }}</p>
+          </div>
+
+          <div class="admin-toolbar">
+            <input
+              type="search"
+              [(ngModel)]="storySearchQuery"
+              [placeholder]="language === 'BM' ? 'Cari destinasi atau hab transit...' : 'Search destinations or transit hubs...'"
+            >
+            <select [(ngModel)]="storyStateFilter" [attr.aria-label]="language === 'BM' ? 'Tapis destinasi mengikut negeri' : 'Filter destinations by state'">
+              <option *ngFor="let st of malaysiaStates" [value]="st">{{ st === 'All' ? (language === 'BM' ? 'Semua negeri' : 'All states') : st }}</option>
+            </select>
+          </div>
+
+          <div class="admin-split cms-split">
+            <section class="admin-table-card cms-scroll-list">
+              <div
+                class="loc-row"
+                *ngFor="let dest of filteredStoryDestinations"
+                [class.selected]="selectedDestination?.id === dest.id"
+                (click)="selectDestinationForStory(dest)"
+              >
+                <div class="loc-main">
+                  <strong>{{ dest.name }}</strong>
+                  <small>{{ dest.state }} · {{ dest.nearestHub }} · {{ dest.galleryImages?.length || 1 }} {{ language === 'BM' ? 'foto' : ((dest.galleryImages?.length || 1) === 1 ? 'photo' : 'photos') }}</small>
+                </div>
+                <span class="status-pill" [attr.data-status]="dest.backgroundStory ? 'Verified' : 'Needs Review'">
+                  {{ dest.backgroundStory ? (language === 'BM' ? 'Kisah' : 'Story') : (language === 'BM' ? 'Draf' : 'Draft') }}
+                </span>
+              </div>
+            </section>
+
+            <aside class="admin-inspector cms-form-card" *ngIf="selectedDestination">
+              <div class="inspector-head">
+                <span class="status-pill" data-status="Verified">{{ selectedDestination.state }}</span>
+                <small>{{ selectedDestination.galleryImages?.length || 1 }} {{ language === 'BM' ? 'foto' : ((selectedDestination.galleryImages?.length || 1) === 1 ? 'photo' : 'photos') }}</small>
+              </div>
+              <h2>{{ selectedDestination.name }}</h2>
+              <div class="cms-form-grid">
+                <label>
+                  <span>Background & heritage story (EN) *</span>
+                  <textarea rows="4" [(ngModel)]="storyDraft.storyEn" placeholder="Historical context and cultural significance..."></textarea>
+                </label>
+                <label>
+                  <span>Kisah latar belakang & warisan (BM)</span>
+                  <textarea rows="4" [(ngModel)]="storyDraft.storyBm" placeholder="Sejarah dan kepentingan warisan tempatan..."></textarea>
+                </label>
+                <div class="cms-row-2">
+                  <label>
+                    <span>{{ language === 'BM' ? 'Waktu operasi' : 'Opening hours' }}</span>
+                    <input type="text" [(ngModel)]="storyDraft.openHours">
+                  </label>
+                  <label>
+                    <span>{{ language === 'BM' ? 'Maklumat tiket' : 'Ticket info' }}</span>
+                    <input type="text" [(ngModel)]="storyDraft.ticketInfo">
+                  </label>
+                </div>
+                <label>
+                  <span>{{ language === 'BM' ? 'Hab transit terdekat' : 'Nearest transit hub' }}</span>
+                  <input type="text" [(ngModel)]="storyDraft.nearestHub">
+                </label>
+              </div>
+              <div class="cms-actions">
+                <button type="button" class="mt-primary" (click)="saveDestinationStory()">
+                  {{ language === 'BM' ? 'Simpan kisah warisan' : 'Save heritage story' }}
+                </button>
+              </div>
+            </aside>
+          </div>
+        </ng-container>
+
+        <!-- Section 4: Community Moderation -->
         <ng-container *ngIf="activeSection === 'community'">
           <div class="admin-heading">
             <h1>{{ language === 'BM' ? 'Moderasi Tip Komuniti' : 'Community Tip Moderation' }}</h1>
@@ -154,10 +335,10 @@
               <p>{{ tip.tip }}</p>
               <div class="mod-actions">
                 <button type="button" class="btn-approve" [disabled]="tip.status === 'Approved'" (click)="approveTip(tip)">
-                  ✓ {{ tip.status === 'Approved' ? (language === 'BM' ? 'Diluluskan' : 'Approved') : (language === 'BM' ? 'Luluskan (+20 Mata)' : 'Approve (+20 Pts)') }}
+                  ✓ {{ tip.status === 'Approved' ? (language === 'BM' ? 'Diluluskan' : 'Approved') : (language === 'BM' ? 'Luluskan (+20 mata)' : 'Approve (+20 pts)') }}
                 </button>
                 <button type="button" class="btn-conflict" *ngIf="tip.status === 'Approved'" (click)="markTipInReview(tip)">
-                  {{ language === 'BM' ? 'Semak Semula' : 'Return to Review' }}
+                  {{ language === 'BM' ? 'Semak semula' : 'Return to review' }}
                 </button>
               </div>
             </article>

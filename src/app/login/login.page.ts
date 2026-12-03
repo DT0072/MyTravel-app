@@ -67,7 +67,7 @@ const LOGIN_COPY = {
   email: { EN: 'Email address', BM: 'Alamat e-mel' },
   emailPlaceholder: { EN: 'traveller@example.com', BM: 'pengembara@example.com' },
   password: { EN: 'Password', BM: 'Kata laluan' },
-  passwordPlaceholder: { EN: 'Min. 6 characters', BM: 'Min. 6 aksara' },
+  passwordPlaceholder: { EN: 'Min. 8 characters', BM: 'Min. 8 aksara' },
   signInAction: { EN: 'Sign in', BM: 'Log masuk' },
   registerAction: { EN: 'Create verified account', BM: 'Daftar akaun disahkan' },
   or: { EN: 'or', BM: 'atau' },
@@ -144,7 +144,7 @@ const LOGIN_COPY = {
   successLoginGoogle: { EN: 'Signed in with Google!', BM: 'Log masuk dengan Google berjaya!' },
   googlePopupClosed: { EN: 'Google sign-in was cancelled.', BM: 'Log masuk Google dibatalkan.' },
   missingFields: { EN: 'Please complete all required fields.', BM: 'Sila lengkapkan semua ruangan yang diperlukan.' },
-  passwordShort: { EN: 'Password must be at least 6 characters.', BM: 'Kata laluan mestilah sekurang-kurangnya 6 aksara.' },
+  passwordShort: { EN: 'Password must be at least 8 characters.', BM: 'Kata laluan mestilah sekurang-kurangnya 8 aksara.' },
   authFailed: { EN: 'Invalid email or password. Please try again.', BM: 'E-mel atau kata laluan tidak sah. Sila cuba lagi.' },
   emailInUse: { EN: 'This email is already registered. Please sign in.', BM: 'E-mel ini telah didaftarkan. Sila log masuk.' },
   invalidEmail: { EN: 'Please enter a valid email address.', BM: 'Sila masukkan alamat e-mel yang sah.' },
@@ -442,7 +442,8 @@ export class LoginPage implements OnInit, OnDestroy {
       }
     }
 
-    if (this.password.length < 6) {
+    const minLen = this.mode === 'register' ? 8 : 6;
+    if (this.password.length < minLen) {
       this.errorMessage = this.t(this.copy.passwordShort);
       return;
     }
@@ -456,7 +457,6 @@ export class LoginPage implements OnInit, OnDestroy {
       } else {
         await this.auth.register(this.email.trim(), this.password, this.name.trim(), {
           travelerType: this.travelerType,
-          idNumber: this.idNumber.trim(),
           maskedIdNumber: this.travelerType === 'malaysian' ? this.myKadCheck?.masked : this.passportCheck?.masked,
           dobDisplay: this.myKadCheck?.dobDisplay,
           birthState: this.myKadCheck?.birthState,
@@ -497,7 +497,7 @@ export class LoginPage implements OnInit, OnDestroy {
     this.loading = true;
     try {
       const profile = await this.auth.loginWithGoogle();
-      if (!profile.isVerified || !profile.idNumber) {
+      if (!profile.isVerified || !profile.maskedIdNumber) {
         this.mode = 'verify-identity';
         this.name = profile.displayName;
         this.resetVerificationProof();
@@ -557,7 +557,6 @@ export class LoginPage implements OnInit, OnDestroy {
     try {
       await this.auth.completeIdentityVerification({
         travelerType: this.travelerType,
-        idNumber: this.idNumber.trim(),
         maskedIdNumber: this.travelerType === 'malaysian' ? this.myKadCheck?.masked : this.passportCheck?.masked,
         dobDisplay: this.myKadCheck?.dobDisplay,
         birthState: this.myKadCheck?.birthState,

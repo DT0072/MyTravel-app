@@ -287,6 +287,72 @@ export class PassportService {
     return this.stamps.filter((s) => s.active).length;
   }
 
+  resolveStampIdFromState(stateOrPlace: string): string | null {
+    const normalized = (stateOrPlace || '').trim().toLowerCase();
+    if (!normalized) return null;
+    const aliases: Record<string, string> = {
+      'pulau pinang': 'penang',
+      'george town': 'penang',
+      'malacca': 'melaka',
+      'kl': 'kuala-lumpur',
+      'kuala lumpur': 'kuala-lumpur',
+      'kl sentral': 'kuala-lumpur',
+      'klcc': 'kuala-lumpur',
+      'pasar seni': 'kuala-lumpur',
+      'negeri sembilan': 'negeri-sembilan',
+      'ipoh': 'perak',
+      'taiping': 'perak',
+      'langkawi': 'kedah',
+      'alor setar': 'kedah',
+      'kota kinabalu': 'sabah',
+      'sandakan': 'sabah',
+      'semporna': 'sabah',
+      'kinabalu': 'sabah',
+      'kuching': 'sarawak',
+      'mulu': 'sarawak',
+      'johor bahru': 'johor',
+      'desaru': 'johor',
+      'cameron highlands': 'pahang',
+      'taman negara': 'pahang',
+      'kuantan': 'pahang',
+      'redang': 'terengganu',
+      'kota bharu': 'kelantan',
+      'shah alam': 'selangor',
+      'batu caves': 'selangor',
+      'sunway': 'selangor',
+      'klang': 'selangor',
+      'sekinchan': 'selangor',
+      'timah tasoh': 'perlis',
+      'arau': 'perlis',
+    };
+    const exactMatch = this.stamps.find(
+      (s) => s.id === normalized || s.name.toLowerCase() === normalized,
+    );
+    if (exactMatch) return exactMatch.id;
+    for (const [needle, stampId] of Object.entries(aliases)) {
+      if (normalized.includes(needle)) {
+        return stampId;
+      }
+    }
+    const partial = this.stamps.find((s) => normalized.includes(s.name.toLowerCase()));
+    return partial ? partial.id : null;
+  }
+
+  getStampByState(stateOrPlace: string): ProfileStamp | undefined {
+    const id = this.resolveStampIdFromState(stateOrPlace);
+    return id ? this.stamps.find((s) => s.id === id) : undefined;
+  }
+
+  async unlockStampForState(stateOrPlace: string): Promise<ProfileStamp | null> {
+    const id = this.resolveStampIdFromState(stateOrPlace);
+    if (!id) return null;
+    const before = this.stamps.find((s) => s.id === id);
+    if (!before || before.active) return null;
+    const ok = await this.unlockStamp(id);
+    if (!ok) return null;
+    return this.stamps.find((s) => s.id === id) ?? null;
+  }
+
   async unlockStamp(stampId: string): Promise<boolean> {
     if (!this.auth.isAuthenticated) {
       return false;

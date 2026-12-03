@@ -1,7 +1,7 @@
 <ion-content [fullscreen]="true">
   <div class="mt-screen login-screen">
     <div class="login-header-bar">
-      <button class="login-close-btn" type="button" aria-label="Back" (click)="goBack()">
+      <button class="login-close-btn" type="button" [attr.aria-label]="language === 'BM' ? 'Kembali' : 'Back'" (click)="goBack()">
         <ion-icon aria-hidden="true" name="chevron-back"></ion-icon>
       </button>
       <app-topbar
@@ -13,7 +13,7 @@
 
     <div class="login-hero mt-reveal">
       <div class="brand-badge">
-        <img class="mascot-wira mt-mascot-wave" src="assets/mytravel/wira-wave.png" alt="Wira mascot">
+        <img class="mascot-wira mt-mascot-wave" src="assets/mytravel/wira-wave.png" [alt]="language === 'BM' ? 'Maskot Wira' : 'Wira mascot'">
       </div>
       <h1>{{ mode === 'verify-identity' ? t(copy.verifyStepTitle) : t(copy.welcome) }}</h1>
       <p>{{ mode === 'verify-identity' ? t(copy.verifyStepSubtitle) : t(copy.subtitle) }}</p>
@@ -165,7 +165,7 @@
         <div class="jpn-breakdown-card valid" *ngIf="passportCheck && passportCheck.valid">
           <div class="jpn-head">
             <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>
-            <strong>ICAO Format Valid</strong>
+            <strong>{{ language === 'BM' ? 'Format ICAO sah' : 'ICAO format valid' }}</strong>
             <code>{{ passportCheck.masked }}</code>
           </div>
         </div>
@@ -234,7 +234,7 @@
         </div>
 
         <div class="doc-preview-strip" *ngIf="documentPreview">
-          <img [src]="documentPreview" alt="Uploaded ID document preview">
+          <img [src]="documentPreview" [alt]="language === 'BM' ? 'Pratonton dokumen pengenalan' : 'Uploaded ID document preview'">
           <div>
             <strong>{{ documentFileName }}</strong>
             <small>{{ language === 'BM' ? 'Dokumen disahkan & dipadankan ✓' : 'Document scanned & matched ✓' }}</small>
@@ -299,7 +299,7 @@
               <button
                 type="button"
                 class="eye-btn"
-                [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+                [attr.aria-label]="showPassword ? (language === 'BM' ? 'Sembunyikan kata laluan' : 'Hide password') : (language === 'BM' ? 'Tunjukkan kata laluan' : 'Show password')"
                 (click)="showPassword = !showPassword"
               >
                 <ion-icon aria-hidden="true" [name]="showPassword ? 'eye-off-outline' : 'eye-outline'"></ion-icon>

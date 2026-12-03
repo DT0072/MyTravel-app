@@ -20,7 +20,7 @@
         <span>{{ isAuthenticated && currentUser ? currentUser.initials : '?' }}</span>
         <div class="profile-card-content">
           <div class="profile-title-row">
-            <h2>{{ isAuthenticated && currentUser ? currentUser.displayName : (language === 'BM' ? 'Sila Log Masuk' : 'Sign In to MyTravel') }}</h2>
+            <h2>{{ isAuthenticated && currentUser ? currentUser.displayName : (language === 'BM' ? 'Sila log masuk' : 'Sign in to MyTravel') }}</h2>
             <ion-icon *ngIf="!isAuthenticated" aria-hidden="true" name="chevron-forward"></ion-icon>
           </div>
           <p>{{ getProfileSubtitle() }}</p>
@@ -106,7 +106,7 @@
       <section class="mt-card empty-data-card" *ngIf="!passportProviderConnected || filteredStamps.length === 0"><h2>{{ t(copy.noPassportData) }}</h2><p>{{ passportEmptyStateCopyLabel }}</p></section>
       <section class="mt-card stamp-feature" *ngIf="passportProviderConnected && selectedStamp">
         <div>
-          <span><img [src]="selectedStamp.image" [alt]="selectedStamp.name + ' passport seal'"></span>
+          <span><img [src]="selectedStamp.image" [alt]="selectedStamp.name + (language === 'BM' ? ' cop pasport' : ' passport seal')"></span>
           <h2>{{ selectedStamp.name }}</h2>
           <b>{{ t(selectedStamp.label) }}</b>
           <p>{{ t(selectedStamp.description) }}</p>
@@ -124,10 +124,24 @@
             <ion-icon aria-hidden="true" name="checkmark-circle"></ion-icon>
             <span>{{ language === 'BM' ? 'Cop dikumpul' : 'Stamp collected' }}</span>
           </div>
+          <button
+            type="button"
+            class="passport-explore-state-link"
+            (click)="explorePassportState(selectedStamp)"
+          >
+            {{
+              language === 'BM'
+                ? 'Teroka ' + selectedStamp.name + ' (' + stateDestinationCount(selectedStamp.name) + ' destinasi) ›'
+                : 'Explore ' + selectedStamp.name + ' (' + stateDestinationCount(selectedStamp.name) + ' places) ›'
+            }}
+          </button>
         </div>
-        <img [src]="selectedStamp.heroImage" [alt]="selectedStamp.name + ' feature'">
+        <img [src]="selectedStamp.heroImage" [alt]="selectedStamp.name + (language === 'BM' ? ' sorotan negeri' : ' state highlight')">
       </section>
-      <section class="mt-card guide-card"><img class="mt-mascot-guide" src="assets/mytravel/manja-guide.png" [alt]="t(copy.manjaMascotAlt)"><span><b>{{ t(copy.manjaGuide) }}</b><small>{{ t(copy.manjaGuideCopy) }}</small></span></section>
+      <section class="mt-card guide-card" role="button" tabindex="0" (click)="triggerManjaCheer()" (keydown.enter)="triggerManjaCheer()" (keydown.space)="$event.preventDefault(); triggerManjaCheer()">
+        <img class="mt-mascot-guide" [class.mt-mascot-burst]="manjaBurstActive" src="assets/mytravel/manja-guide.png" [alt]="t(copy.manjaMascotAlt)">
+        <span><b>{{ t(copy.manjaGuide) }}</b><small>{{ t(copy.manjaGuideCopy) }}</small></span>
+      </section>
     </ng-container>
 
     <ng-container *ngIf="view === 'accessibility'">
@@ -142,7 +156,7 @@
       <section class="mt-card challenge-hero"><div><img class="mt-mascot-walk" src="assets/mytravel/wira-walk.png" [alt]="t(copy.wiraMascotAlt)"><img class="mt-mascot-cheer mt-mascot-delay" src="assets/mytravel/manja-cheer.png" [alt]="t(copy.manjaMascotAlt)"></div><span><h2 class="mt-multiline">{{ challengeHeroTitleLabel }}</h2><small>{{ challengeHeroStatusLabel }}</small><div class="mt-progress"><span [style.width]="seasonProgressWidth"></span></div><b>{{ ecoPoints | number }} {{ t(copy.pointsLabel) }}</b></span></section><h2 class="section-label">{{ challengeSectionLabel }}</h2>
       <ng-container *ngIf="rewardsProviderConnected">
         <section class="mt-card active-mission" *ngFor="let mission of challengeMissions"><img [src]="mission.image" [alt]="challengeMissionAlt(mission)"><div><b>{{ t(mission.title) }}</b><small>{{ t(mission.description) }}</small><div class="mt-progress"><span [style.width]="mission.progressWidth"></span></div><em>{{ mission.progress }}</em></div><strong>{{ t(mission.reward) }}</strong></section>
-        <section class="mt-card next-reward" *ngIf="challengeMissions.length > 0"><span><small>{{ t(copy.nextReward) }}</small><h2>{{ t(copy.nextRewardTitle) }}</h2><p>{{ t(copy.nextRewardCopy) }}</p></span><button type="button" [attr.aria-label]="nextRewardButtonAriaLabel()" (click)="open('reward')">{{ t(copy.viewRewards) }}</button></section>
+        <section class="mt-card next-reward" *ngIf="challengeMissions.length > 0"><span><small>{{ t(copy.nextReward) }}</small><h2>{{ t(copy.nextRewardTitle) }}</h2><p>{{ t(copy.nextRewardCopy) }}</p></span><button type="button" [attr.aria-label]="nextRewardButtonAriaLabel()" (click)="open('reward')">{{ t(copy.viewRewards) }} ›</button></section>
       </ng-container>
       <section class="mt-card empty-data-card" *ngIf="!rewardsProviderConnected || challengeMissions.length === 0"><h2>{{ t(copy.noChallengeData) }}</h2><p>{{ challengeEmptyStateCopyLabel }}</p></section>
     </ng-container>

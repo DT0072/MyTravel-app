@@ -49,19 +49,57 @@
           </button>
         </div>
 
+        <div class="community-scope-bar" role="group" [attr.aria-label]="t(copy.communityTabsAria)">
+          <button type="button" [class.active]="feedScope === 'all'" (click)="setFeedScope('all')">
+            {{ t(copy.scopeAll) }} <em>{{ posts.length }}</em>
+          </button>
+          <button type="button" [class.active]="feedScope === 'following'" (click)="setFeedScope('following')">
+            {{ t(copy.scopeFollowing) }} <em>{{ followingFeedCount }}</em>
+          </button>
+          <button type="button" [class.active]="feedScope === 'saved'" (click)="setFeedScope('saved')">
+            {{ t(copy.scopeSaved) }} <em>{{ savedFeedCount }}</em>
+          </button>
+        </div>
+
+        <section class="community-creators-strip" *ngIf="featuredCreators.length > 0" [attr.aria-label]="t(copy.featuredExplorers)">
+          <div class="community-strip-head">
+            <span>{{ t(copy.featuredExplorers) }}</span>
+          </div>
+          <div class="creators-scroll-row">
+            <button
+              type="button"
+              class="creator-story-pill"
+              *ngFor="let creator of featuredCreators"
+              (click)="openCreatorProfile(creator.name, $event)"
+            >
+              <span class="creator-story-ring" [class.followed]="creator.followed">
+                <i>{{ creator.initials }}</i>
+              </span>
+              <b>{{ creator.name }}</b>
+              <small>{{ creator.state }}</small>
+            </button>
+          </div>
+        </section>
+
         <div class="community-category-chips" role="group" [attr.aria-label]="t(copy.filterCategoryAria)">
           <button type="button" [class.active]="filterCategory === 'All'" (click)="selectCategoryChip('All')">{{ t(copy.allCategories) }}</button>
           <button type="button" *ngFor="let category of categoryOptions" [class.active]="filterCategory === category" (click)="selectCategoryChip(category)">{{ categoryLabel(category) }}</button>
+        </div>
+
+        <div class="community-trending-tags" role="group" [attr.aria-label]="t(copy.trendingTopics)">
+          <span class="trending-label">{{ t(copy.trendingTopics) }}</span>
+          <button
+            type="button"
+            *ngFor="let tag of trendingHashtags"
+            [class.active]="isTrendingTagActive(tag)"
+            (click)="toggleTrendingTag(tag)"
+          >{{ tag }}</button>
         </div>
 
         <div class="filter-row">
           <select class="mt-glass-select" name="filterState" [(ngModel)]="filterState" [attr.aria-label]="t(copy.filterStateAria)">
             <option value="All states">{{ t(copy.allStates) }}</option>
             <option *ngFor="let state of stateOptions" [ngValue]="state">{{ state }}</option>
-          </select>
-          <select class="mt-glass-select" name="filterCategory" [(ngModel)]="filterCategory" [attr.aria-label]="t(copy.filterCategoryAria)">
-            <option value="All">{{ t(copy.allCategories) }}</option>
-            <option *ngFor="let category of categoryOptions" [ngValue]="category">{{ categoryLabel(category) }}</option>
           </select>
           <select class="mt-glass-select" name="postSort" [(ngModel)]="postSort" [attr.aria-label]="t(copy.sortPostsAria)">
             <option value="Latest">{{ t(copy.latest) }}</option>
@@ -106,6 +144,9 @@
                     <button type="button" class="social-mini-btn" [class.active]="isPostSaved(post)" (click)="toggleSavePost(post, $event)">
                       <ion-icon aria-hidden="true" [name]="isPostSaved(post) ? 'bookmark' : 'bookmark-outline'"></ion-icon> {{ isPostSaved(post) ? t(copy.savedPost) : t(copy.savePost) }}
                     </button>
+                    <button type="button" class="social-mini-btn" [attr.aria-label]="t(copy.share)" (click)="sharePost(post, $event)">
+                      <ion-icon aria-hidden="true" name="share-social-outline"></ion-icon>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -125,10 +166,10 @@
         </div>
 
         <section class="mt-card empty-data-card" *ngIf="filteredPosts.length === 0">
-          <h2>{{ searchQuery.trim() ? t(copy.noSearchMatchTitle) : t(copy.noPostsTitle) }}</h2>
-          <p>{{ searchQuery.trim() ? t(copy.noSearchMatchCopy) : t(copy.noPostsCopy) }}</p>
+          <h2>{{ feedScope === 'following' ? t(copy.noFollowingFeedTitle) : feedScope === 'saved' ? t(copy.noSavedFeedTitle) : (searchQuery.trim() ? t(copy.noSearchMatchTitle) : t(copy.noPostsTitle)) }}</h2>
+          <p>{{ feedScope === 'following' ? t(copy.noFollowingFeedCopy) : feedScope === 'saved' ? t(copy.noSavedFeedCopy) : (searchQuery.trim() ? t(copy.noSearchMatchCopy) : t(copy.noPostsCopy)) }}</p>
           <button
-            *ngIf="searchQuery.trim() || filterState !== 'All states' || filterCategory !== 'All'"
+            *ngIf="searchQuery.trim() || feedScope !== 'all' || filterState !== 'All states' || filterCategory !== 'All'"
             type="button"
             class="mt-secondary sheet-clear-btn"
             (click)="resetAllFilters()"
@@ -137,12 +178,24 @@
           </button>
         </section>
         <button class="mt-primary add-tip" type="button" [attr.aria-label]="addTipAriaLabel()" (click)="openAddTip()">{{ t(copy.addTip) }}</button>
-        <button class="mt-card mission-card" type="button" [attr.aria-label]="communityMissionAriaLabel()" (click)="openCommunityMission()"><img class="mt-mascot-cheer" src="assets/mytravel/manja-cheer.png" [alt]="t(copy.manjaMascotAlt)"><span><b>{{ verificationMissionTitleLabel }}</b><small>{{ verificationMissionCopyLabel }}</small><i><u [style.width]="verificationMissionWidth"></u></i></span><em>{{ verificationMissionActionLabel }}</em></button>
+        <button class="mt-card mission-card" type="button" [attr.aria-label]="communityMissionAriaLabel()" (click)="openCommunityMission()"><img class="mt-mascot-cheer" [class.mt-mascot-burst]="manjaMissionBurst" src="assets/mytravel/manja-cheer.png" [alt]="t(copy.manjaMascotAlt)"><span><b>{{ verificationMissionTitleLabel }}</b><small>{{ verificationMissionCopyLabel }}</small><i><u [style.width]="verificationMissionWidth"></u></i></span><em>{{ verificationMissionActionLabel }}</em></button>
         </div>
       </ng-container>
 
       <ng-template #verificationFeed>
         <div id="community-panel-verification" role="tabpanel" aria-labelledby="community-tab-verification">
+        <section class="mt-card verification-progress-card">
+          <div class="verification-progress-head">
+            <div>
+              <b>{{ t(copy.verificationProgressTitle) }}</b>
+              <small>{{ verificationProgress.completedCount }} / {{ verificationProgress.totalCount }} {{ t(copy.verificationProgressCopy) }}</small>
+            </div>
+            <strong>+{{ verificationProgress.completedCount * 40 }} {{ t(copy.ecoPoints) }}</strong>
+          </div>
+          <div class="verification-progress-track">
+            <span [style.width]="verificationProgressWidth"></span>
+          </div>
+        </section>
         <section class="mt-card verification-preview" *ngIf="verificationTask; else noVerificationFeed">
           <img class="mt-mascot-wave" src="assets/mytravel/wira-wave.png" [alt]="t(copy.wiraMascotAlt)">
           <div><p>{{ t(copy.verificationNearby) }}</p><h2>{{ t(verificationTask.place) }}</h2><small>{{ t(copy.verificationPreviewCopy) }}</small></div>
@@ -154,6 +207,20 @@
             <p>{{ t(copy.noVerificationCopy) }}</p>
           </section>
         </ng-template>
+        <div class="verification-checklist">
+          <div class="mt-card verification-item-row" *ngFor="let task of allVerificationTasks">
+            <span class="verification-item-icon" [class.done]="completedVerificationIdSet.has(task.id)">
+              <ion-icon aria-hidden="true" [name]="completedVerificationIdSet.has(task.id) ? 'checkmark-circle' : 'location-outline'"></ion-icon>
+            </span>
+            <div class="verification-item-info">
+              <b>{{ t(task.place) }}</b>
+              <small>{{ t(task.address) }}</small>
+            </div>
+            <span class="verification-item-pill" [class.done]="completedVerificationIdSet.has(task.id)">
+              {{ completedVerificationIdSet.has(task.id) ? t(copy.completedBadge) : '+' + task.points + ' pts' }}
+            </span>
+          </div>
+        </div>
         </div>
       </ng-template>
     </ng-container>
@@ -161,7 +228,7 @@
     <ng-container *ngIf="view === 'add'">
       <div class="sub-heading"><button class="mt-back" type="button" [attr.aria-label]="t(copy.backToCommunity)" (click)="returnToCommunity()"><ion-icon aria-hidden="true" name="arrow-back"></ion-icon></button><h1>{{ editingTipId ? t(copy.editTravelTipTitle) : t(copy.addTravelTip) }}</h1></div>
       <div class="steps"><span [class.step-active]="activeTipStep >= 1"><b>1</b><small>{{ t(copy.stepDetails) }}</small></span><span [class.step-active]="activeTipStep >= 2"><b>2</b><small>{{ t(copy.stepMedia) }}</small></span><span [class.step-active]="activeTipStep >= 3"><b>3</b><small>{{ t(copy.stepReview) }}</small></span></div>
-      <form class="mt-card tip-form" #tipForm="ngForm" (ngSubmit)="submitTip()"><label>{{ t(copy.location) }}<input required name="location" [(ngModel)]="tipDraft.location" [placeholder]="t(copy.locationPlaceholder)"></label><label>{{ t(copy.stateOrTerritory) }}<select name="state" [(ngModel)]="tipDraft.state"><option *ngFor="let state of stateOptions" [ngValue]="state">{{ state }}</option></select></label><label>{{ t(copy.categoryLabel) }}<select name="category" [(ngModel)]="tipDraft.category"><option *ngFor="let category of categoryOptions" [ngValue]="category">{{ categoryLabel(category) }}</option></select></label><label>{{ t(copy.yourTip) }} <em class="tip-char-count" [class.ready]="tipDraft.tip.trim().length >= 20">({{ tipDraft.tip.trim().length }}/20 {{ t(copy.tipCharHint) }})</em><textarea required minlength="20" name="tip" [(ngModel)]="tipDraft.tip" [placeholder]="t(copy.yourTipPlaceholder)"></textarea></label><div class="photo-row"><div class="photo-placeholder"><ion-icon aria-hidden="true" name="image-outline"></ion-icon><b>{{ t(copy.photoGuideTitle) }}</b><small>{{ t(copy.photoGuideCopy) }}</small></div><ng-container *ngIf="selectedPhotoPreview; else emptyPhotoPreview"><img [src]="selectedPhotoPreview" [alt]="selectedPhotoName || t(copy.selectedPhotoAlt)"></ng-container><ng-template #emptyPhotoPreview><div class="photo-placeholder photo-placeholder-secondary"><ion-icon aria-hidden="true" name="images-outline"></ion-icon><b>{{ t(copy.photoPreviewEmptyTitle) }}</b><small>{{ t(copy.photoPreviewEmptyCopy) }}</small></div></ng-template><button type="button" [attr.aria-label]="t(copy.uploadPhotoAria)" (click)="photoInput.click()">+ {{ selectedPhotoName ? t(copy.changePhoto) : t(copy.addPhoto) }}</button><input #photoInput class="visually-hidden" type="file" accept="image/*" [attr.aria-label]="t(copy.uploadPhotoAria)" (change)="handlePhotoSelection($event)"></div><label class="toggle-row"><span><b>{{ t(copy.accessible) }}</b><small>{{ t(copy.accessibleCopy) }}</small></span><input type="checkbox" name="accessible" [(ngModel)]="tipDraft.accessible"><i aria-hidden="true"></i></label><label class="toggle-row"><span><b>{{ t(copy.hearingAccessible) }}</b><small>{{ t(copy.hearingAccessibleCopy) }}</small></span><input type="checkbox" name="hearingAccessible" [(ngModel)]="tipDraft.hearingAccessible"><i aria-hidden="true"></i></label><label class="confirm-row"><input type="checkbox" name="confirmed" [(ngModel)]="tipDraft.confirmed" required> {{ t(copy.confirmAccuracy) }}</label><div class="form-actions"><button class="mt-secondary" type="button" [attr.aria-label]="saveDraftAriaLabel()" (click)="saveDraft()">{{ t(copy.saveDraft) }}</button><button class="mt-primary" type="submit" [disabled]="!canSubmitTip()" [attr.aria-disabled]="!canSubmitTip()" [attr.aria-label]="submitTipAriaLabel(canSubmitTip())">{{ editingTipId ? t(copy.saveChangesBtn) : t(copy.submitForReview) }}</button></div></form>
+      <form class="mt-card tip-form" #tipForm="ngForm" (ngSubmit)="submitTip()"><label>{{ t(copy.location) }}<input required name="location" [(ngModel)]="tipDraft.location" [placeholder]="t(copy.locationPlaceholder)"></label><label>{{ t(copy.stateOrTerritory) }}<select name="state" [(ngModel)]="tipDraft.state"><option *ngFor="let state of stateOptions" [ngValue]="state">{{ state }}</option></select></label><label>{{ t(copy.categoryLabel) }}<select name="category" [(ngModel)]="tipDraft.category"><option *ngFor="let category of categoryOptions" [ngValue]="category">{{ categoryLabel(category) }}</option></select></label><label>{{ t(copy.yourTip) }} <em class="tip-char-count" [class.ready]="tipDraft.tip.trim().length >= 20">({{ tipDraft.tip.trim().length }}/20 {{ t(copy.tipCharHint) }})</em><textarea required minlength="20" name="tip" [(ngModel)]="tipDraft.tip" [placeholder]="t(copy.yourTipPlaceholder)"></textarea></label><div class="composer-optional-grid"><label>{{ t(copy.optionalTransitLabel) }}<input type="text" name="transitTip" [(ngModel)]="tipDraft.transitTip" [placeholder]="t(copy.optionalTransitPlaceholder)"></label><label>{{ t(copy.optionalBudgetLabel) }}<input type="text" name="budget" [(ngModel)]="tipDraft.budget" [placeholder]="t(copy.optionalBudgetPlaceholder)"></label></div><label>{{ t(copy.optionalTagsLabel) }}<input type="text" name="tags" [(ngModel)]="tipDraft.tags" [placeholder]="t(copy.optionalTagsPlaceholder)"></label><div class="composer-quick-tags"><button type="button" *ngFor="let tag of composerQuickTags" [class.active]="hasComposerTag(tag)" (click)="appendComposerTag(tag)">{{ tag }}</button></div><div class="photo-row"><div class="photo-placeholder"><ion-icon aria-hidden="true" name="image-outline"></ion-icon><b>{{ t(copy.photoGuideTitle) }}</b><small>{{ t(copy.photoGuideCopy) }}</small></div><ng-container *ngIf="selectedPhotoPreview; else emptyPhotoPreview"><img [src]="selectedPhotoPreview" [alt]="selectedPhotoName || t(copy.selectedPhotoAlt)"></ng-container><ng-template #emptyPhotoPreview><div class="photo-placeholder photo-placeholder-secondary"><ion-icon aria-hidden="true" name="images-outline"></ion-icon><b>{{ t(copy.photoPreviewEmptyTitle) }}</b><small>{{ t(copy.photoPreviewEmptyCopy) }}</small></div></ng-template><button type="button" [attr.aria-label]="t(copy.uploadPhotoAria)" (click)="photoInput.click()">+ {{ selectedPhotoName ? t(copy.changePhoto) : t(copy.addPhoto) }}</button><input #photoInput class="visually-hidden" type="file" accept="image/*" [attr.aria-label]="t(copy.uploadPhotoAria)" (change)="handlePhotoSelection($event)"></div><label class="toggle-row"><span><b>{{ t(copy.accessible) }}</b><small>{{ t(copy.accessibleCopy) }}</small></span><input type="checkbox" name="accessible" [(ngModel)]="tipDraft.accessible"><i aria-hidden="true"></i></label><label class="toggle-row"><span><b>{{ t(copy.hearingAccessible) }}</b><small>{{ t(copy.hearingAccessibleCopy) }}</small></span><input type="checkbox" name="hearingAccessible" [(ngModel)]="tipDraft.hearingAccessible"><i aria-hidden="true"></i></label><label class="confirm-row"><input type="checkbox" name="confirmed" [(ngModel)]="tipDraft.confirmed" required> {{ t(copy.confirmAccuracy) }}</label><div class="form-actions"><button class="mt-secondary" type="button" [attr.aria-label]="saveDraftAriaLabel()" (click)="saveDraft()">{{ t(copy.saveDraft) }}</button><button class="mt-primary" type="submit" [disabled]="!canSubmitTip()" [attr.aria-disabled]="!canSubmitTip()" [attr.aria-label]="submitTipAriaLabel(canSubmitTip())">{{ editingTipId ? t(copy.saveChangesBtn) : t(copy.submitForReview) }}</button></div></form>
     </ng-container>
 
     <ng-container *ngIf="view === 'creator'">
@@ -187,11 +254,11 @@
           <div class="creator-stats-row">
             <button type="button" (click)="creatorTab = 'posts'">
               <strong>{{ creator.posts.length }}</strong>
-              <small>{{ t(copy.creatorPostsTab) }}</small>
+              <small>{{ creatorPostsStatLabel(creator.posts.length) }}</small>
             </button>
             <button type="button" (click)="creatorTab = 'followers'">
               <strong>{{ creator.followers.length }}</strong>
-              <small>{{ t(copy.creatorFollowersTab) }}</small>
+              <small>{{ creatorFollowersStatLabel(creator.followers.length) }}</small>
             </button>
             <button type="button" (click)="creatorTab = 'following'">
               <strong>{{ creator.following.length }}</strong>
@@ -257,7 +324,7 @@
               <div class="post-top"><b>● {{ post.state }}</b><span [class.pending]="post.status === 'In review'">{{ postStatusLabel(post.status) }}</span></div>
               <div class="post-body" (click)="openPostDetail(post)">
                 <ng-container *ngIf="postHasImage(post); else creatorNoPhoto">
-                  <img [src]="post.image!" [alt]="t(post.place)">
+                  <img [src]="post.image!" [alt]="t(post.place)" (error)="onPostImageError($event)">
                 </ng-container>
                 <ng-template #creatorNoPhoto>
                   <div class="post-image-placeholder"><ion-icon aria-hidden="true" name="image-outline"></ion-icon><b>{{ t(post.place) }}</b></div>
@@ -283,7 +350,7 @@
             <article class="mt-card post-card" *ngFor="let post of creatorSavedPosts()" (click)="openPostDetail(post)">
               <div class="post-top"><b>● {{ post.state }}</b><span>{{ categoryLabel(post.category) }}</span></div>
               <div class="post-body">
-                <img *ngIf="postHasImage(post)" [src]="post.image!" [alt]="t(post.place)">
+                <img *ngIf="postHasImage(post)" [src]="post.image!" [alt]="t(post.place)" (error)="onPostImageError($event)">
                 <div class="post-content-wrap">
                   <h2>{{ t(post.place) }}</h2>
                   <p>{{ t(post.copy) }}</p>
@@ -352,6 +419,14 @@
         <h2>{{ t(copy.noNoticesTitle) }}</h2>
         <p>{{ t(copy.noNoticesCopy) }}</p>
       </section>
+      <button type="button" class="mt-card notices-news-bridge" (click)="openTourismNews()">
+        <span class="notices-news-icon"><ion-icon aria-hidden="true" name="newspaper-outline"></ion-icon></span>
+        <div>
+          <b>{{ language === 'BM' ? 'Berita & Siaran Media Tourism Malaysia' : 'Tourism Malaysia News & Media' }}</b>
+          <small>{{ language === 'BM' ? 'Baca siaran media rasmi VM2026, berita rakan industri dan laporan tahunan.' : 'Read official VM2026 press releases, trade news, and annual publications.' }}</small>
+        </div>
+        <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
+      </button>
     </ng-container>
   </div>
 
@@ -366,7 +441,7 @@
         <div class="detail-gallery-wrap">
           <div class="detail-gallery-track" (scroll)="onDetailGalleryScroll($event)">
             <div class="detail-gallery-slide" *ngFor="let img of postGalleryImages(selectedPost); let idx = index">
-              <img [src]="img" [alt]="t(selectedPost.place) + ' ' + (idx + 1)">
+              <img [src]="img" [alt]="t(selectedPost.place) + ' ' + (idx + 1)" (error)="onPostImageError($event)">
             </div>
           </div>
           <span class="gallery-counter" *ngIf="postGalleryImages(selectedPost).length > 1">
@@ -376,7 +451,7 @@
             *ngIf="postGalleryImages(selectedPost).length > 1"
             type="button"
             class="gallery-nav prev"
-            aria-label="Previous photo"
+            [attr.aria-label]="t(copy.prevPhotoAria)"
             (click)="prevDetailPhoto()"
           >
             <ion-icon aria-hidden="true" name="chevron-back"></ion-icon>
@@ -385,7 +460,7 @@
             *ngIf="postGalleryImages(selectedPost).length > 1"
             type="button"
             class="gallery-nav next"
-            aria-label="Next photo"
+            [attr.aria-label]="t(copy.nextPhotoAria)"
             (click)="nextDetailPhoto()"
           >
             <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
@@ -395,7 +470,7 @@
               type="button"
               *ngFor="let img of postGalleryImages(selectedPost); let idx = index"
               [class.active]="idx === detailPhotoIndex"
-              [attr.aria-label]="'Photo ' + (idx + 1)"
+              [attr.aria-label]="t(copy.photoNumberLabel) + ' ' + (idx + 1)"
               (click)="selectDetailPhoto(idx)"
             ></button>
           </div>
@@ -407,7 +482,7 @@
             [class.active]="idx === detailPhotoIndex"
             (click)="selectDetailPhoto(idx)"
           >
-            <img [src]="img" [alt]="t(selectedPost.place) + ' thumbnail ' + (idx + 1)">
+            <img [src]="img" [alt]="t(selectedPost.place) + ' thumbnail ' + (idx + 1)" (error)="onPostImageError($event)">
           </button>
         </div>
       </div>
@@ -422,14 +497,29 @@
               <small>● {{ selectedPost.state }} · {{ t(selectedPost.date) }}</small>
             </div>
           </div>
-          <button
-            type="button"
-            class="xhs-follow-btn"
-            [class.following]="isAuthorFollowed(selectedPost.author)"
-            (click)="toggleFollowAuthor(selectedPost.author, $event)"
-          >
-            {{ isAuthorFollowed(selectedPost.author) ? t(copy.followingAuthor) : t(copy.followAuthor) }}
-          </button>
+          <ng-container *ngIf="!isOwnPost(selectedPost); else ownPostHeaderAction">
+            <button
+              type="button"
+              class="xhs-follow-btn"
+              [class.following]="isAuthorFollowed(postAuthorLabel(selectedPost))"
+              (click)="toggleFollowAuthor(postAuthorLabel(selectedPost), $event)"
+            >
+              {{ isAuthorFollowed(postAuthorLabel(selectedPost)) ? t(copy.followingAuthor) : t(copy.followAuthor) }}
+            </button>
+          </ng-container>
+          <ng-template #ownPostHeaderAction>
+            <button
+              *ngIf="canManagePost(selectedPost); else ownPostBadge"
+              type="button"
+              class="xhs-follow-btn following"
+              (click)="startEditPost(selectedPost, $event)"
+            >
+              {{ t(copy.editPostBtn) }}
+            </button>
+            <ng-template #ownPostBadge>
+              <span class="detail-cat-pill">{{ t(copy.myPostBadge) }}</span>
+            </ng-template>
+          </ng-template>
         </header>
 
         <div class="xhs-scroll-body">

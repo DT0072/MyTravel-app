@@ -771,24 +771,39 @@ export class NavigationService {
       ? `${co2Kg} kg CO₂ dijimatkan`
       : `${co2Kg} kg CO₂ saved`;
 
-    const steps = itinerary.legs.map((leg) => {
+    const steps = itinerary.legs.map((leg, legIndex) => {
       if (leg.mode === 'WALK') {
         const dist = this.formatWalkDistance(leg.distanceMeters);
+        const sameName = leg.fromStopName.trim().toLowerCase() === leg.toStopName.trim().toLowerCase();
+        const hasStationWord = /\b(station|stesen|sentral|terminal|ktm|lrt|mrt)\b/i;
+        let fromLabel = leg.fromStopName;
+        let toLabel = leg.toStopName;
+        if (sameName) {
+          if (legIndex === 0) {
+            toLabel = hasStationWord.test(toLabel)
+              ? toLabel
+              : (language === 'BM' ? `Stesen ${toLabel}` : `${toLabel} Station`);
+          } else {
+            fromLabel = hasStationWord.test(fromLabel)
+              ? fromLabel
+              : (language === 'BM' ? `Stesen ${fromLabel}` : `${fromLabel} Station`);
+          }
+        }
         return language === 'BM'
-          ? `Berjalan ${dist} dari ${leg.fromStopName} ke ${leg.toStopName}`
-          : `Walk ${dist} from ${leg.fromStopName} to ${leg.toStopName}`;
+          ? `Berjalan ${dist} dari ${fromLabel} ke ${toLabel}`
+          : `Walk ${dist} from ${fromLabel} to ${toLabel}`;
       }
       const depStr = this.formatSecondsAsTime(leg.departSeconds);
       const arrStr = this.formatSecondsAsTime(leg.arriveSeconds);
-      const liveTag = leg.liveTracked ? ' (Live GPS)' : '';
+      const liveTag = leg.liveTracked ? (language === 'BM' ? ' (GPS langsung)' : ' (Live GPS)') : '';
       return language === 'BM'
         ? `Naik ${leg.routeShortName || leg.mode}${liveTag} di ${leg.fromStopName} (${depStr}) → turun di ${leg.toStopName} (${arrStr})`
         : `Board ${leg.routeShortName || leg.mode}${liveTag} at ${leg.fromStopName} (${depStr}) → alight at ${leg.toStopName} (${arrStr})`;
     });
 
     const detail = language === 'BM'
-      ? `GTFS RAPTOR · ${lineSummary}${itinerary.liveTracked ? ' · GPS Langsung' : ''}`
-      : `GTFS RAPTOR · ${lineSummary}${itinerary.liveTracked ? ' · Live GPS' : ''}`;
+      ? `${lineSummary}${itinerary.liveTracked ? ' · Penjejakan langsung' : ''}`
+      : `${lineSummary}${itinerary.liveTracked ? ' · Live tracking' : ''}`;
 
     const accessibilityNote = itinerary.isAccessible
       ? (language === 'BM'

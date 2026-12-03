@@ -12,7 +12,7 @@
     <ng-container *ngIf="activeJourney; else plannerAndResultsFlow">
       <div class="mt-page-heading">
         <h1>{{ t(copy.pageTitle) }}</h1>
-        <p>{{ t(copy.activeNavLockNotice) }}</p>
+        <p>{{ t(copy.activeNavSubtitle) }}</p>
       </div>
 
       <section class="mt-card active-nav-lock-banner mt-reveal" role="status">
@@ -67,7 +67,7 @@
             <span><ion-icon [name]="modeIconName(activeJourney.mode)" aria-hidden="true"></ion-icon> {{ modeLabel(activeJourney.mode) }}</span>
             <span>{{ activeJourney.duration }}</span>
             <span>{{ activeJourney.fare }}</span>
-            <span class="eco">+{{ activeJourney.points }} Eco-Points</span>
+            <span class="eco">+{{ activeJourney.points }} {{ language === 'BM' ? 'Mata Eko' : 'Eco-Points' }}</span>
           </div>
         </div>
       </section>
@@ -81,7 +81,7 @@
 
       <div class="active-nav-actions">
         <button class="mt-primary complete-nav-btn" type="button" (click)="completeActiveNavigation()">
-          ✓ {{ t(copy.completeActiveNav) }} (+{{ activeJourney.points }} Eco-Points)
+          ✓ {{ t(copy.completeActiveNav) }} (+{{ activeJourney.points }} {{ language === 'BM' ? 'Mata Eko' : 'Eco-Points' }})
         </button>
         <button class="mt-secondary exit-nav-btn" type="button" (click)="exitActiveNavigation()">
           <ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon>
@@ -188,7 +188,7 @@
               <strong>{{ t(copy.gtfsLiveFeed) }}</strong> · {{ rtSnapshot.totalVehicles | number }} {{ t(copy.gtfsVehiclesActive) }}
             </small>
             <small *ngIf="!rtSnapshot.loading && rtSnapshot.totalVehicles === 0">
-              <strong>GTFS Static</strong> · {{ language === 'BM' ? 'Jadual rasmi Prasarana & KTMB' : 'Official Prasarana & KTMB schedules' }}
+              <strong>{{ language === 'BM' ? 'Jadual Rasmi' : 'Scheduled service' }}</strong> · {{ language === 'BM' ? 'Jadual rasmi Prasarana & KTMB' : 'Official Prasarana & KTMB schedules' }}
             </small>
             <button type="button" class="gtfs-refresh-btn" [attr.aria-label]="t(copy.refreshLiveFeed)" (click)="refreshLiveGtfs()">
               <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
@@ -219,8 +219,8 @@
                 [language]="language"
               ></app-live-transit-map>
             </div>
-            <aside class="wira-map-tip" (click)="openInteractiveMap()">
-              <img class="mt-mascot-walk" src="assets/mytravel/wira-walk.png" [alt]="t(copy.wiraMascotAlt)">
+            <aside class="wira-map-tip" (click)="triggerWiraMapTip()">
+              <img class="mt-mascot-walk" [class.mt-mascot-burst]="wiraTipBurst" src="assets/mytravel/wira-walk.png" [alt]="t(copy.wiraMascotAlt)">
               <strong>{{ t(copy.wiraTip) }}</strong>
               <small>{{ t(copy.greenRoute) }}</small>
             </aside>
@@ -479,7 +479,7 @@
                   <div class="transit-badge-row">
                     <span class="timeline-line-badge" [style.background]="leg.badgeColor">{{ leg.badgeLabel }}</span>
                     <span class="timeline-headsign" *ngIf="leg.headsign">{{ leg.headsign }}</span>
-                    <span class="live-gps-chip" *ngIf="leg.liveTracked">● Live</span>
+                    <span class="live-gps-chip" *ngIf="leg.liveTracked">● {{ language === 'BM' ? 'Langsung' : 'Live' }}</span>
                   </div>
 
                   <details class="timeline-disclosure" *ngIf="leg.intermediateStops && leg.intermediateStops.length > 0; else directHopMeta">
@@ -531,7 +531,7 @@
 
       <section class="route-detail-note eco-impact-note" *ngIf="selectedRoute.co2Saved">
         <b><ion-icon name="leaf-outline" aria-hidden="true"></ion-icon> {{ t(copy.ecoImpactLabel) }}</b>
-        <small>{{ selectedRoute.co2Saved }} · {{ selectedRoute.points || '+20' }} Eco-Points</small>
+        <small>{{ selectedRoute.co2Saved }} · {{ selectedRoute.points || '+20' }} {{ language === 'BM' ? 'Mata Eko' : 'Eco-Points' }}</small>
       </section>
       <section class="route-detail-note">
         <b>{{ t(copy.accessibilitySupport) }}</b>

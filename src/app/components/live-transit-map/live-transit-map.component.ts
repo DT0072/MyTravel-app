@@ -140,7 +140,7 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
 
   get liveBadgeLabel(): string {
     if (this.snapshot.loading && this.snapshot.totalVehicles === 0) {
-      return this.language === 'BM' ? 'Menyegerakkan GTFS-RT...' : 'Syncing GTFS-RT...';
+      return this.language === 'BM' ? 'Menyegerakkan transit langsung...' : 'Syncing live transit...';
     }
     if (this.snapshot.totalVehicles > 0) {
       return this.language === 'BM'
@@ -214,7 +214,20 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
       const safeActiveIdx = Math.min(Math.max(0, this.activeRouteIndex), this.alternativeRoutes.length - 1);
       const activeRoute = this.alternativeRoutes[safeActiveIdx];
       const activePts = this.collectRoutePoints(activeRoute);
+
+      // First collect all route bounds and fit map BEFORE placing pixel-spaced duration pills
+      this.alternativeRoutes.forEach((r) => {
+        const pts = this.collectRoutePoints(r);
+        if (pts.length >= 2) {
+          allBoundsPts.push(...pts);
+        }
+      });
+      if (allBoundsPts.length >= 2) {
+        this.map.fitBounds(L.latLngBounds(allBoundsPts), { padding: [44, 44], maxZoom: 15, animate: false });
+      }
+
       const placedLabelCoords: [number, number][] = [];
+      const placedDurations = new Set<string>();
       let activeLabelCoord: [number, number] | null = null;
       if (activePts.length >= 2) {
         activeLabelCoord = this.pickSpacedLabelPoint(
@@ -226,15 +239,15 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
         );
         if (activeLabelCoord) {
           placedLabelCoords.push(activeLabelCoord);
+          placedDurations.add(activeRoute.duration.trim().toLowerCase());
         }
       }
 
-      // Draw alternative routes underneath in lavender-blue (#6b84d6) with non-overlapping duration pills
+      // Draw alternative routes underneath in lavender-blue (#6b84d6) with non-overlapping, deduplicated duration pills
       this.alternativeRoutes.forEach((altRoute, idx) => {
         if (idx === safeActiveIdx) return;
         const altPts = this.collectRoutePoints(altRoute);
         if (altPts.length < 2) return;
-        allBoundsPts.push(...altPts);
 
         L.polyline(altPts, {
           color: '#ffffff',
@@ -256,6 +269,10 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
         });
         altLine.addTo(this.routeLayer);
 
+        const durationKey = altRoute.duration.trim().toLowerCase();
+        if (placedDurations.has(durationKey)) {
+          return;
+        }
         const altLabelPt = this.pickSpacedLabelPoint(
           altPts,
           placedLabelCoords,
@@ -265,6 +282,7 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
         );
         if (altLabelPt) {
           placedLabelCoords.push(altLabelPt);
+          placedDurations.add(durationKey);
           const pillMarker = L.marker(altLabelPt, {
             icon: L.divIcon({
               className: 'mt-duration-callout-wrap',
@@ -283,7 +301,6 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
 
       // Draw active/selected route on top with per-leg line colors + interchange circles + active blue duration pill
       if (activePts.length >= 2) {
-        allBoundsPts.push(...activePts);
         this.drawDetailedLegsOrWaypoints(activeRoute.legs || [], activePts, activeRoute.color);
         this.drawEndpoints(activePts[0], activePts[activePts.length - 1]);
 
@@ -298,10 +315,6 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
             zIndexOffset: 600,
           }).addTo(this.routeLayer);
         }
-      }
-
-      if (allBoundsPts.length >= 2) {
-        this.map.fitBounds(L.latLngBounds(allBoundsPts), { padding: [44, 44], maxZoom: 15, animate: false });
       }
       return;
     }
@@ -478,10 +491,17 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
     endPt: [number, number],
     seed: number,
   ): [number, number] | null {
-    const candidateRatios = [0.48, 0.36, 0.60, 0.28, 0.68];
+    const candidateRatios = [0.5, 0.34, 0.66, 0.25, 0.75];
     const rotated = candidateRatios.map((_, i) => candidateRatios[(i + seed) % candidateRatios.length]);
     let bestPt: [number, number] | null = null;
-    let bestClearance = -1;
+    let bestScore = -1;
+
+    const toPx = (coord: [number, number]): L.Point | null =>
+      this.map ? this.map.latLngToContainerPoint(L.latLng(coord[0], coord[1])) : null;
+
+    const startPx = toPx(startPt);
+    const endPx = toPx(endPt);
+    const placedPx = placedPoints.map(toPx).filter((p): p is L.Point => p !== null);
 
     for (const ratio of rotated) {
       let pt: [number, number];
@@ -495,25 +515,39 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
         pt = pts[idx];
       }
 
-      const endpointDist = Math.min(
-        Math.hypot(pt[0] - startPt[0], pt[1] - startPt[1]),
-        Math.hypot(pt[0] - endPt[0], pt[1] - endPt[1]),
-      );
-      let pillDist = Number.POSITIVE_INFINITY;
-      for (const existing of placedPoints) {
-        pillDist = Math.min(pillDist, Math.hypot(pt[0] - existing[0], pt[1] - existing[1]));
-      }
-      const clearance = Math.min(endpointDist * 1.15, pillDist);
-      if (clearance > bestClearance) {
-        bestClearance = clearance;
-        bestPt = pt;
+      const ptPx = toPx(pt);
+      if (ptPx && startPx && endPx) {
+        // Reject any spot that overlaps an existing pill bounding box (112x36 px)
+        const collidesExisting = placedPx.some(
+          (ex) => Math.abs(ptPx.x - ex.x) < 112 && Math.abs(ptPx.y - ex.y) < 36,
+        );
+        if (collidesExisting) {
+          continue;
+        }
+        const endpointPx = Math.min(ptPx.distanceTo(startPx), ptPx.distanceTo(endPx));
+        if (placedPx.length > 0 && endpointPx < 40) {
+          continue;
+        }
+        const minPillPx = placedPx.length > 0
+          ? Math.min(...placedPx.map((ex) => ptPx.distanceTo(ex)))
+          : 999;
+        const score = Math.min(endpointPx * 1.2, minPillPx);
+        if (score > bestScore) {
+          bestScore = score;
+          bestPt = pt;
+        }
+      } else {
+        const endpointDist = Math.min(
+          Math.hypot(pt[0] - startPt[0], pt[1] - startPt[1]),
+          Math.hypot(pt[0] - endPt[0], pt[1] - endPt[1]),
+        );
+        if (endpointDist > bestScore) {
+          bestScore = endpointDist;
+          bestPt = pt;
+        }
       }
     }
 
-    // If an alternative route's best label spot is practically on top of an already-labeled route (< ~900m), skip duplicate pill clutter
-    if (placedPoints.length > 0 && bestClearance < 0.008) {
-      return null;
-    }
     return bestPt;
   }
 
@@ -553,7 +587,7 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
       });
 
       if (!this.compact) {
-        const speedLine = speedKmh !== null ? `<br><small>${speedKmh} km/h · Live GPS</small>` : '<br><small>Live GTFS-RT</small>';
+        const speedLine = speedKmh !== null ? `<br><small>${speedKmh} km/h · Live GPS</small>` : '<br><small>Live transit</small>';
         marker.bindPopup(`<b>Route ${routeTag}</b>${speedLine}`);
       }
       marker.addTo(this.vehicleLayer);

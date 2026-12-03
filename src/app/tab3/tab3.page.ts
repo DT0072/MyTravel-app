@@ -18,13 +18,17 @@ import { FirebaseService } from '../services/firebase.service';
 import { RemoteCommunityPost, RemoteTravelNotice, TourismDataService } from '../services/tourism-data.service';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
 import {
+  buildVerificationProgress,
   getNextVerificationTask,
+  SEEDED_VERIFICATION_TASKS,
+  VerificationProgressSummary,
   VerificationTaskDefinition,
 } from '../shared/utils/verification-tasks';
 
 type LocalizedText = Record<AppLanguage, string>;
 type CommunityView = 'community' | 'add' | 'notices' | 'verification' | 'creator';
 type CommunityTab = 'tips' | 'verification';
+type FeedScope = 'all' | 'following' | 'saved';
 type CreatorProfileTab = 'posts' | 'saved' | 'followers' | 'following';
 type NoticeFilter = 'All' | 'Transit' | 'Destinations' | 'Weather';
 type NoticeLevel = 'CRITICAL' | 'DISRUPTION' | 'ADVISORY';
@@ -34,6 +38,7 @@ type PostCategoryFilter = 'All' | PostCategory;
 type PostSort = 'Latest' | 'Most helpful';
 
 const MAX_OFFLINE_IMAGE_FILE_SIZE_BYTES = 250 * 1024;
+const COMMUNITY_COMMENTS_STORAGE_KEY = 'mytravel.community-comments.v1';
 
 const COMMUNITY_COPY = {
   pageTitle: { EN: 'Community', BM: 'Komuniti' },
@@ -66,15 +71,40 @@ const COMMUNITY_COPY = {
   openingHours: { EN: 'Best hours', BM: 'Waktu terbaik' },
   estimatedBudget: { EN: 'Est. budget', BM: 'Anggaran kos' },
   photosCount: { EN: 'photos', BM: 'foto' },
-  verifiedExplorer: { EN: 'Verified Explorer', BM: 'Pengembara Disahkan' },
-  myProfileBtn: { EN: 'My Profile', BM: 'Profil Saya' },
+  verifiedExplorer: { EN: 'Verified explorer', BM: 'Pengembara disahkan' },
+  myProfileBtn: { EN: 'My profile', BM: 'Profil saya' },
+  scopeAll: { EN: 'For you', BM: 'Untuk anda' },
+  scopeFollowing: { EN: 'Following', BM: 'Mengikuti' },
+  scopeSaved: { EN: 'Saved', BM: 'Disimpan' },
+  featuredExplorers: { EN: 'Featured explorers', BM: 'Pengembara pilihan' },
+  trendingTopics: { EN: 'Trending topics', BM: 'Topik sohor kini' },
+  noFollowingFeedTitle: { EN: 'No posts from followed explorers yet', BM: 'Tiada kiriman daripada pengembara diikuti' },
+  noFollowingFeedCopy: { EN: 'Follow Malaysian explorers above to build your personal travel feed.', BM: 'Ikuti pengembara Malaysia di atas untuk membina suapan perjalanan peribadi anda.' },
+  noSavedFeedTitle: { EN: 'No bookmarked travel tips yet', BM: 'Belum ada tip perjalanan disimpan' },
+  noSavedFeedCopy: { EN: 'Tap Save on any travel note to keep it handy for your next trip.', BM: 'Ketik Simpan pada mana-mana nota perjalanan untuk rujukan perjalanan anda.' },
+  optionalTransitLabel: { EN: 'Nearest transit (optional)', BM: 'Transit terdekat (pilihan)' },
+  optionalTransitPlaceholder: { EN: 'e.g. LRT Pasar Seni Gate B · 3 min walk', BM: 'cth. LRT Pasar Seni Pintu B · 3 minit jalan kaki' },
+  optionalBudgetLabel: { EN: 'Estimated budget (optional)', BM: 'Anggaran kos (pilihan)' },
+  optionalBudgetPlaceholder: { EN: 'e.g. RM15 – RM35', BM: 'cth. RM15 – RM35' },
+  optionalTagsLabel: { EN: 'Topics & hashtags (optional)', BM: 'Topik & tanda pagar (pilihan)' },
+  optionalTagsPlaceholder: { EN: '#VM2026 #WheelchairFriendly #LocalFood', BM: '#VM2026 #WheelchairFriendly #MakananTempatan' },
+  verificationProgressTitle: { EN: 'Checkpoint verification progress', BM: 'Kemajuan pengesahan pusat semakan' },
+  verificationProgressCopy: { EN: 'verified checkpoints across Malaysia', BM: 'pusat semakan disahkan di seluruh Malaysia' },
+  completedBadge: { EN: 'Verified', BM: 'Disahkan' },
+  pendingBadge: { EN: 'Next checkpoint', BM: 'Pusat semakan seterusnya' },
+  myPostBadge: { EN: 'Your note', BM: 'Nota anda' },
   editProfileBtn: { EN: 'Edit profile', BM: 'Edit profil' },
   saveProfileBtn: { EN: 'Save profile', BM: 'Simpan profil' },
   cancelBtn: { EN: 'Cancel', BM: 'Batal' },
+  creatorPostSingular: { EN: 'Post', BM: 'Kiriman' },
   creatorPostsTab: { EN: 'Posts', BM: 'Kiriman' },
   creatorSavedTab: { EN: 'Saved', BM: 'Disimpan' },
+  creatorFollowerSingular: { EN: 'Follower', BM: 'Pengikut' },
   creatorFollowersTab: { EN: 'Followers', BM: 'Pengikut' },
   creatorFollowingTab: { EN: 'Following', BM: 'Mengikuti' },
+  prevPhotoAria: { EN: 'Previous photo', BM: 'Foto sebelumnya' },
+  nextPhotoAria: { EN: 'Next photo', BM: 'Foto seterusnya' },
+  photoNumberLabel: { EN: 'Photo', BM: 'Foto' },
   likesLabel: { EN: 'Helpful', BM: 'Membantu' },
   editPostBtn: { EN: 'Edit', BM: 'Edit' },
   deletePostBtn: { EN: 'Delete', BM: 'Padam' },
@@ -266,7 +296,7 @@ const COMMUNITY_COPY = {
   reportNotePlaceholder: { EN: 'Optional note for MyTravel moderators...', BM: 'Nota pilihan untuk moderator MyTravel...' },
   submitReport: { EN: 'Submit report', BM: 'Hantar laporan' },
   reportSubmitted: { EN: 'Report submitted for moderator review. Thank you.', BM: 'Laporan dihantar untuk semakan moderator. Terima kasih.' },
-  tipCharHint: { EN: 'minimum 20 characters', BM: 'minimum 20 aksara' },
+  tipCharHint: { EN: 'min characters', BM: 'aksara minimum' },
 } as const;
 
 interface CommunityPost {
@@ -333,9 +363,9 @@ const SEEDED_POSTS: Omit<CommunityPost, 'reaction'>[] = [
       BM: 'Mulakan pusingan pagi anda di Lebuh Armenian sebelum 9:00 pagi ketika rumah kedai bermandikan cahaya pagi dan mural belum sesak.\n\nKemudian berjalan 8 minit ke Jeti Chew untuk bayu laut dan jus buah pala sejuk, sebelum menaiki bas percuma Rapid Penang CAT ke KOMTAR atau Little India untuk makan tengah hari nasi kandar.',
     },
     images: [
-      'assets/mytravel/george-town.png',
-      'assets/mytravel/melaka.png',
-      'assets/home_1.png',
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Armenian_street-penang-095749145.jpg/960px-Armenian_street-penang-095749145.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Lebuh_Armenian_in_central_George_Town%2C_Penang.jpg/960px-Lebuh_Armenian_in_central_George_Town%2C_Penang.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Penang_Malaysia_Street-sign-at-Lebuh-Armenian-01.jpg/960px-Penang_Malaysia_Street-sign-at-Lebuh-Armenian-01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
     ],
     tags: ['#GeorgeTown', '#PenangHeritage', '#UNESCO', '#CATFreeShuttle', '#VM2026'],
     transitTip: {
@@ -347,7 +377,7 @@ const SEEDED_POSTS: Omit<CommunityPost, 'reaction'>[] = [
     accessibilityTags: ['Step-free street loop', 'Shaded five-foot ways'],
     category: 'Heritage',
     points: 20,
-    image: 'assets/mytravel/george-town.png',
+    image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Armenian_street-penang-095749145.jpg/960px-Armenian_street-penang-095749145.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     date: {
       EN: '28 Jun 2026',
       BM: '28 Jun 2026',
@@ -374,9 +404,8 @@ const SEEDED_POSTS: Omit<CommunityPost, 'reaction'>[] = [
       BM: 'Masuk melalui tempat letak kereta pusat pelawat di tebing selatan—pelantar kayu baru diratakan dan sangat lancar untuk kereta sorong dan kerusi roda.\n\nTunggu hingga 5:30 petang untuk pantulan bukit batu kapur Lenggong seperti cermin, dan cuba gerai tepi tasik yang menghidangkan ikan pekasam rangup.',
     },
     images: [
+      'https://upload.wikimedia.org/wikipedia/commons/0/0b/Lenggong.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled',
       'assets/mytravel/raban-lake.png',
-      'assets/mytravel/timah-tasoh-hero.png',
-      'assets/Mount_kinabalu.png',
     ],
     tags: ['#TasikRaban', '#LenggongUNESCO', '#PerakEco', '#WheelchairFriendly'],
     transitTip: {
@@ -388,7 +417,7 @@ const SEEDED_POSTS: Omit<CommunityPost, 'reaction'>[] = [
     accessibilityTags: ['Level boardwalk', 'Shaded rest pavilions'],
     category: 'Nature',
     points: 20,
-    image: 'assets/mytravel/raban-lake.png',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/0/0b/Lenggong.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled',
     date: {
       EN: '26 Jun 2026',
       BM: '26 Jun 2026',
@@ -415,9 +444,8 @@ const SEEDED_POSTS: Omit<CommunityPost, 'reaction'>[] = [
       BM: 'Naiki LRT Laluan Kelana Jaya atau MRT Laluan Kajang ke Pasar Seni dan keluar melalui Pintu B—laluan berbumbung melindungi anda walaupun hujan petang di KL.\n\nBerjalan 3 minit ke Lorong Panggung untuk roti bakar arang kaya mentega, telur separuh masak, dan laksa kari pekat, kemudian singgah di gerai kraf Central Market bersebelahan.',
     },
     images: [
-      'assets/home_1.png',
-      'assets/Thean-ho-temple.png',
-      'assets/mytravel/melaka.png',
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Kuala_Lumpur._Jalan_Petaling._2019-12-07_15-24-49.jpg/960px-Kuala_Lumpur._Jalan_Petaling._2019-12-07_15-24-49.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Petaling_Street%2C_Kuala_Lumpur_01.jpg/960px-Petaling_Street%2C_Kuala_Lumpur_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail',
     ],
     tags: ['#PasarSeni', '#KLKopitiam', '#LRTKelanaJaya', '#CentralMarket', '#HalalFriendly'],
     transitTip: {
@@ -429,7 +457,7 @@ const SEEDED_POSTS: Omit<CommunityPost, 'reaction'>[] = [
     accessibilityTags: ['Station lift at Gate B', 'Sheltered walkway'],
     category: 'Food',
     points: 20,
-    image: 'assets/home_1.png',
+    image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Kuala_Lumpur._Jalan_Petaling._2019-12-07_15-24-49.jpg/960px-Kuala_Lumpur._Jalan_Petaling._2019-12-07_15-24-49.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     date: {
       EN: '29 Jun 2026',
       BM: '29 Jun 2026',
@@ -528,21 +556,51 @@ export class Tab3Page implements OnDestroy {
   readonly followedAuthors = new Set<string>();
   private readonly creatorBios: Record<string, { bio: string; state: string; followers: string[] }> = {
     'Mei Ling': {
-      bio: 'KL heritage kopitiam hunter & LRT commuter. Sharing rain-proof food walks across Greater KL.',
+      bio: 'KL & Klang heritage kopitiam hunter and LRT/KTM commuter. Sharing rain-proof food walks across Greater KL.',
       state: 'Kuala Lumpur',
-      followers: ['Aisyah', 'Daniel', 'Aiman'],
+      followers: ['Aisyah', 'Daniel', 'Farah', 'Aiman'],
     },
     Aisyah: {
-      bio: 'Penang UNESCO trail walker & ferry enthusiast. Early morning street photography & local eats.',
+      bio: 'Penang UNESCO trail walker, hill explorer & ferry enthusiast. Early morning street photography & local eats.',
       state: 'Penang',
-      followers: ['Mei Ling', 'Nadia', 'Daniel'],
+      followers: ['Mei Ling', 'Nadia', 'Daniel', 'Hafiz'],
     },
     Daniel: {
       bio: 'Accessibility & eco-lake explorer across Perak & northern Malaysia.',
       state: 'Perak',
-      followers: ['Aisyah', 'Hafiz'],
+      followers: ['Aisyah', 'Hafiz', 'Jason'],
+    },
+    Farah: {
+      bio: 'Melaka riverfront heritage guide & Peranakan culinary storyteller spotlighting car-free evening walks.',
+      state: 'Melaka',
+      followers: ['Mei Ling', 'Aisyah', 'Nadia'],
+    },
+    Hafiz: {
+      bio: 'Selangor KTM Komuter rail explorer sharing sunrise temple, cave, and coastal kampung day trips.',
+      state: 'Selangor',
+      followers: ['Daniel', 'Mei Ling', 'Jason'],
+    },
+    Nadia: {
+      bio: 'Sabah highland & marine eco-traveller documenting UNESCO rainforest trails and community homestays.',
+      state: 'Sabah',
+      followers: ['Aisyah', 'Farah', 'Jason'],
+    },
+    Jason: {
+      bio: 'Sarawak food & riverfront walker sharing Kuching hydrogen bus routes, laksa spots, and cultural museums.',
+      state: 'Sarawak',
+      followers: ['Nadia', 'Hafiz', 'Daniel'],
     },
   };
+  readonly trendingHashtags = [
+    '#VM2026',
+    '#WheelchairFriendly',
+    '#KTMKomuter',
+    '#PenangHeritage',
+    '#MelakaHeritage',
+    '#SabahEco',
+    '#RailTrail',
+  ];
+  readonly composerQuickTags = ['#VM2026', '#RailTrail', '#WheelchairFriendly', '#LocalFood', '#HiddenGem'];
   readonly postComments: Record<string, CommunityComment[]> = {
     'seeded-pasar-seni-kopitiam': [
       { id: 'c-1', author: 'Aiman', initials: 'AI', text: 'Gate B lift is working smoothly too — great tip for rainy afternoons!', time: '2h ago', likes: 5 },
@@ -554,9 +612,26 @@ export class Tab3Page implements OnDestroy {
     'seeded-raban-lake': [
       { id: 'c-4', author: 'Hafiz', initials: 'HF', text: 'Sunset at 6 PM here is unreal. Bring a hat if visiting midday!', time: '1d ago', likes: 4 },
     ],
+    'vm2026-melaka-jonker-river': [
+      { id: 'c-5', author: 'Mei Ling', initials: 'ML', text: 'Boarding at Taman Rempah saved us 30 minutes of queuing! Kampung Morten lights were gorgeous.', time: '4h ago', likes: 9 },
+    ],
+    'vm2026-selangor-batu-caves': [
+      { id: 'c-6', author: 'Farah', initials: 'FA', text: 'Confirmed! The 7:15 AM Komuter from KL Sentral was spacious and cool on arrival.', time: '6h ago', likes: 6 },
+    ],
+    'vm2026-sabah-kinabalu-kundasang': [
+      { id: 'c-7', author: 'Jason', initials: 'JS', text: 'Clear summit views at 7:40 AM — definitely worth waking up early!', time: '1d ago', likes: 8 },
+    ],
+    'vm2026-penang-hill-habitat': [
+      { id: 'c-8', author: 'Daniel', initials: 'DL', text: 'The step-free boarding lane at Penang Hill Lower Station is super well-managed.', time: '12h ago', likes: 5 },
+    ],
   };
   searchQuery = '';
   feedLayout: 'grid' | 'feed' = 'grid';
+  feedScope: FeedScope = 'all';
+  manjaMissionBurst = false;
+  verificationProgress: VerificationProgressSummary = buildVerificationProgress([]);
+  readonly allVerificationTasks = SEEDED_VERIFICATION_TASKS;
+  completedVerificationIdSet = new Set<string>();
   reportReason: 'outdated' | 'inaccurate' | 'inappropriate' | 'duplicate' = 'outdated';
   reportNote = '';
   readonly stateOptions = [
@@ -599,6 +674,7 @@ export class Tab3Page implements OnDestroy {
 
   constructor() {
     this.language = this.accessibilityPreferencesService.getPreferences().language;
+    this.loadPersistedComments();
     this.refreshState();
     this.routeSubscription.add(this.route.queryParamMap.subscribe((params) => {
       this.applyRouteState(params.get('view'), params.get('noticeFilter'), params.get('author'));
@@ -663,8 +739,17 @@ export class Tab3Page implements OnDestroy {
   }
 
   get filteredPosts(): CommunityPost[] {
-    const query = this.searchQuery.trim().toLowerCase();
+    const query = this.searchQuery.trim().replace(/^#/, '').toLowerCase();
     return [...this.posts]
+      .filter((post) => {
+        if (this.feedScope === 'following') {
+          return this.followedAuthors.has(this.postAuthorLabel(post));
+        }
+        if (this.feedScope === 'saved') {
+          return this.savedPostIds.has(post.id);
+        }
+        return true;
+      })
       .filter((post) => this.filterState === 'All states' || this.filterState === post.state)
       .filter((post) => this.filterCategory === 'All' || this.filterCategory === post.category)
       .filter((post) => {
@@ -677,10 +762,70 @@ export class Tab3Page implements OnDestroy {
           post.place.BM,
           post.copy.EN,
           post.copy.BM,
+          post.longCopy?.EN ?? '',
+          post.longCopy?.BM ?? '',
+          post.transitTip?.EN ?? '',
+          post.transitTip?.BM ?? '',
+          ...(post.tags ?? []),
+          ...(post.accessibilityTags ?? []),
         ].join(' ').toLowerCase();
         return haystack.includes(query);
       })
       .sort((left, right) => this.comparePosts(left, right));
+  }
+
+  get followingFeedCount(): number {
+    return this.posts.filter((post) => this.followedAuthors.has(this.postAuthorLabel(post))).length;
+  }
+
+  get savedFeedCount(): number {
+    return this.posts.filter((post) => this.savedPostIds.has(post.id)).length;
+  }
+
+  get featuredCreators(): Array<{ name: string; initials: string; state: string; postCount: number; followed: boolean }> {
+    const counts = new Map<string, { initials: string; state: string; count: number }>();
+    for (const post of this.posts) {
+      const label = this.postAuthorLabel(post);
+      if (label === this.t(this.copy.localSubmissionAuthor)) continue;
+      const existing = counts.get(label);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(label, {
+          initials: this.postAuthorInitials(post),
+          state: this.creatorBios[label]?.state ?? post.state,
+          count: 1,
+        });
+      }
+    }
+    return Array.from(counts.entries())
+      .map(([name, meta]) => ({
+        name,
+        initials: meta.initials,
+        state: meta.state,
+        postCount: meta.count,
+        followed: this.followedAuthors.has(name),
+      }))
+      .sort((a, b) => Number(b.followed) - Number(a.followed) || b.postCount - a.postCount)
+      .slice(0, 8);
+  }
+
+  setFeedScope(scope: FeedScope): void {
+    this.feedScope = scope;
+  }
+
+  toggleTrendingTag(tag: string): void {
+    const clean = tag.replace(/^#/, '');
+    this.feedScope = 'all';
+    this.searchQuery = this.searchQuery.trim().replace(/^#/, '').toLowerCase() === clean.toLowerCase()
+      ? ''
+      : tag;
+  }
+
+  isTrendingTagActive(tag: string): boolean {
+    const clean = tag.replace(/^#/, '').toLowerCase();
+    const current = this.searchQuery.trim().replace(/^#/, '').toLowerCase();
+    return Boolean(current) && current === clean;
   }
 
   clearSearch(): void {
@@ -689,6 +834,7 @@ export class Tab3Page implements OnDestroy {
 
   resetAllFilters(): void {
     this.searchQuery = '';
+    this.feedScope = 'all';
     this.filterState = 'All states';
     this.filterCategory = 'All';
     this.postSort = 'Latest';
@@ -868,6 +1014,14 @@ export class Tab3Page implements OnDestroy {
     };
   }
 
+  creatorPostsStatLabel(count: number): string {
+    return count === 1 ? this.t(this.copy.creatorPostSingular) : this.t(this.copy.creatorPostsTab);
+  }
+
+  creatorFollowersStatLabel(count: number): string {
+    return count === 1 ? this.t(this.copy.creatorFollowerSingular) : this.t(this.copy.creatorFollowersTab);
+  }
+
   creatorSavedPosts(): CommunityPost[] {
     return this.posts.filter((p) => this.savedPostIds.has(p.id));
   }
@@ -898,6 +1052,28 @@ export class Tab3Page implements OnDestroy {
     return snapshot.communityTips.some((tip) => tip.id === post.id);
   }
 
+  isOwnPost(post: CommunityPost): boolean {
+    if (this.canManagePost(post)) return true;
+    const author = this.postAuthorLabel(post).toLowerCase();
+    return author === this.myCreatorDisplayName.toLowerCase();
+  }
+
+  appendComposerTag(tag: string): void {
+    const current = (this.tipDraft.tags ?? '').trim();
+    const tokens = current ? current.split(/\s+/).filter(Boolean) : [];
+    const normalized = tag.startsWith('#') ? tag : `#${tag}`;
+    if (tokens.some((item) => item.toLowerCase() === normalized.toLowerCase())) {
+      this.tipDraft.tags = tokens.filter((item) => item.toLowerCase() !== normalized.toLowerCase()).join(' ');
+    } else {
+      this.tipDraft.tags = [...tokens, normalized].join(' ');
+    }
+  }
+
+  hasComposerTag(tag: string): boolean {
+    const tokens = (this.tipDraft.tags ?? '').trim().split(/\s+/).filter(Boolean);
+    return tokens.some((item) => item.toLowerCase() === tag.toLowerCase());
+  }
+
   startEditPost(post: CommunityPost, event?: Event): void {
     event?.stopPropagation();
     const tip = this.appStateService.getSnapshot().communityTips.find((t) => t.id === post.id);
@@ -913,6 +1089,10 @@ export class Tab3Page implements OnDestroy {
       confirmed: true,
       imageName: tip.imageName,
       imagePreview: tip.imagePreview,
+      imagePreviews: tip.imagePreviews ? [...tip.imagePreviews] : undefined,
+      transitTip: tip.transitTip ?? '',
+      budget: tip.budget ?? '',
+      tags: tip.tags ?? '',
     };
     this.selectedPhotoName = tip.imageName ?? '';
     this.selectedPhotoPreview = tip.imagePreview ?? '';
@@ -934,7 +1114,10 @@ export class Tab3Page implements OnDestroy {
   }
 
   searchByTag(tag: string): void {
-    this.searchQuery = tag.replace(/^#/, '');
+    this.feedScope = 'all';
+    this.filterState = 'All states';
+    this.filterCategory = 'All';
+    this.searchQuery = tag.startsWith('#') ? tag : `#${tag}`;
     this.closePostDetail();
   }
 
@@ -986,8 +1169,8 @@ export class Tab3Page implements OnDestroy {
     const text = this.commentDraft.trim();
     if (!text) return;
     const currentUser = this.authService.currentUser;
-    const author = currentUser?.displayName || 'Explorer';
-    const initials = currentUser?.initials || author.slice(0, 2).toUpperCase();
+    const author = this.myCreatorDisplayName;
+    const initials = this.myCreatorInitials;
     const comment: CommunityComment = {
       id: `c-${Date.now()}`,
       author,
@@ -999,6 +1182,7 @@ export class Tab3Page implements OnDestroy {
     };
     const postId = this.selectedPost.id;
     this.postComments[postId] = [comment, ...(this.postComments[postId] ?? [])];
+    this.persistCommentsLocally();
     this.commentDraft = '';
     this.showToast(this.t(this.copy.commentAdded));
     try {
@@ -1095,6 +1279,10 @@ export class Tab3Page implements OnDestroy {
   }
 
   openCommunityMission(): void {
+    this.manjaMissionBurst = true;
+    this.uiTimeouts.schedule('manjaBurst', () => {
+      this.manjaMissionBurst = false;
+    }, 900);
     if (this.verificationTask) {
       this.startVerification();
       return;
@@ -1115,6 +1303,10 @@ export class Tab3Page implements OnDestroy {
     this.noticeFilter = filter;
     this.syncRouteState('notices', filter);
     void this.communityContent?.scrollToTop(0);
+  }
+
+  openTourismNews(): void {
+    void this.router.navigate(['/tabs/tab1'], { queryParams: { sheet: 'news' } });
   }
 
   setNoticeFilter(filter: NoticeFilter): void {
@@ -1283,8 +1475,11 @@ export class Tab3Page implements OnDestroy {
 
   private async persistTipToFirestore(tip: SavedCommunityTip): Promise<void> {
     try {
+      const uid = this.authService.currentUser?.uid;
+      if (!uid || this.authService.currentUser?.isGuest) return;
       await addDoc(collection(this.fb.db, 'community_posts'), {
         localId: tip.id,
+        authorUid: uid,
         location: tip.location,
         state: tip.state,
         category: tip.category,
@@ -1293,7 +1488,7 @@ export class Tab3Page implements OnDestroy {
         hearingAccessible: tip.hearingAccessible,
         author: tip.author || 'Traveler',
         initials: tip.initials || 'TR',
-        status: tip.status,
+        status: 'Needs Review',
         createdAt: tip.createdAt,
       });
     } catch {
@@ -1539,12 +1734,19 @@ export class Tab3Page implements OnDestroy {
       id: rp.id,
       state: rp.state,
       author: rp.author,
-      initials: rp.author.slice(0, 2).toUpperCase(),
+      initials: rp.initials || rp.author.slice(0, 2).toUpperCase(),
       category: rp.category,
       place: rp.place,
       copy: rp.copy,
+      longCopy: rp.longCopy,
+      images: rp.images,
+      tags: rp.tags,
+      transitTip: rp.transitTip,
+      openHours: rp.openHours,
+      budget: rp.budget,
+      accessibilityTags: rp.accessibilityTags,
       points: rp.points,
-      image: rp.image ?? null,
+      image: rp.image ?? rp.images?.[0] ?? null,
       date: rp.date,
       createdAt: new Date(rp.createdAt).toISOString(),
       helpfulCount: rp.helpful,
@@ -1570,6 +1772,8 @@ export class Tab3Page implements OnDestroy {
       ...notice,
       saved: savedNoticeIds.has(notice.id),
     }));
+    this.completedVerificationIdSet = new Set(state.completedVerificationIds);
+    this.verificationProgress = buildVerificationProgress(state.completedVerificationIds);
     this.verificationTask = getNextVerificationTask(state.completedVerificationIds);
     this.communityMissionCompletedCount = Math.min(
       state.contributions.filter((contribution) => contribution.type === 'Travel tip' || contribution.type === 'Verification').length,
@@ -1605,10 +1809,32 @@ export class Tab3Page implements OnDestroy {
     return new Map(Object.entries(reactions));
   }
 
+  get verificationProgressWidth(): string {
+    return this.progressWidth(
+      this.verificationProgress.completedCount,
+      this.verificationProgress.totalCount,
+    );
+  }
+
   private mapSavedTip(
     tip: SavedCommunityTip,
     reactions: Map<string, CommunityPost['reaction']>,
   ): CommunityPost {
+    const parsedTags = (tip.tags ?? '')
+      .split(/[\s,]+/)
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+      .map((tag) => (tag.startsWith('#') ? tag : `#${tag}`));
+    const accessibilityTags: string[] = [];
+    if (tip.accessible) {
+      accessibilityTags.push(this.language === 'BM' ? 'Mesra kerusi roda' : 'Wheelchair accessible');
+    }
+    if (tip.hearingAccessible) {
+      accessibilityTags.push(this.language === 'BM' ? 'Mesra pendengaran' : 'Hearing accessible');
+    }
+    const gallery = tip.imagePreviews && tip.imagePreviews.length > 0
+      ? tip.imagePreviews
+      : (tip.imagePreview ? [tip.imagePreview] : undefined);
     return {
       id: tip.id,
       state: tip.state,
@@ -1617,14 +1843,47 @@ export class Tab3Page implements OnDestroy {
       category: this.normalizeCategory(tip.category),
       place: this.localizeUserText(tip.location),
       copy: this.localizeUserText(tip.tip),
+      images: gallery,
+      tags: parsedTags.length > 0 ? parsedTags : undefined,
+      transitTip: tip.transitTip?.trim() ? this.localizeUserText(tip.transitTip.trim()) : undefined,
+      budget: tip.budget?.trim() || undefined,
+      accessibilityTags: accessibilityTags.length > 0 ? accessibilityTags : undefined,
       points: 20,
-      image: tip.imagePreview || null,
+      image: tip.imagePreview || gallery?.[0] || null,
       date: this.formatDate(tip.createdAt),
       createdAt: tip.createdAt,
       helpfulCount: 0,
       status: tip.status,
       reaction: reactions.get(tip.id) ?? null,
     };
+  }
+
+  private loadPersistedComments(): void {
+    try {
+      const raw = globalThis.localStorage?.getItem(COMMUNITY_COMMENTS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Record<string, CommunityComment[]>;
+      if (!parsed || typeof parsed !== 'object') return;
+      for (const [postId, comments] of Object.entries(parsed)) {
+        if (!Array.isArray(comments)) continue;
+        const existing = this.postComments[postId] ?? [];
+        const existingIds = new Set(existing.map((c) => c.id));
+        const extra = comments.filter((c) => c && typeof c.id === 'string' && !existingIds.has(c.id));
+        if (extra.length > 0) {
+          this.postComments[postId] = [...extra, ...existing];
+        }
+      }
+    } catch {
+      // Ignore storage read issues in restricted environments
+    }
+  }
+
+  private persistCommentsLocally(): void {
+    try {
+      globalThis.localStorage?.setItem(COMMUNITY_COMMENTS_STORAGE_KEY, JSON.stringify(this.postComments));
+    } catch {
+      // Ignore storage quota issues
+    }
   }
 
   private isProviderBackedIdentity(author: string, initials: string): boolean {

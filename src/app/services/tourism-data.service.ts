@@ -1,6 +1,6 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
 import { onAuthStateChanged } from 'firebase/auth';
-import { addDoc, collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
+import { Unsubscribe, addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, setDoc } from 'firebase/firestore';
 import { BehaviorSubject } from 'rxjs';
 import { AppLanguage } from './accessibility-preferences.service';
 import { FirebaseService } from './firebase.service';
@@ -931,7 +931,7 @@ export const SEEDED_REMOTE_COMMUNITY_POSTS: RemoteCommunityPost[] = [
 @Injectable({
   providedIn: 'root',
 })
-export class TourismDataService {
+export class TourismDataService implements OnDestroy {
   private readonly fb = inject(FirebaseService);
   private readonly ngZone = inject(NgZone);
   private readonly destinationsSubject = new BehaviorSubject<TourismDestination[]>(MALAYSIA_DESTINATIONS);
@@ -939,6 +939,10 @@ export class TourismDataService {
   private readonly newsSubject = new BehaviorSubject<TourismNewsItem[]>(SEEDED_TOURISM_NEWS);
   private readonly communityPostsSubject = new BehaviorSubject<RemoteCommunityPost[]>(SEEDED_REMOTE_COMMUNITY_POSTS);
   private readonly travelNoticesSubject = new BehaviorSubject<RemoteTravelNotice[]>([]);
+  private readonly destinationBuckets = new Map<string, TourismDestination[]>();
+  private readonly eventBuckets = new Map<string, TourismEvent[]>();
+  private readonly liveUnsubscribers: Unsubscribe[] = [];
+  private realtimeStarted = false;
   private syncInFlight = false;
 
   readonly destinations$ = this.destinationsSubject.asObservable();
@@ -952,17 +956,36 @@ export class TourismDataService {
   constructor() {
     this.hydrateOfflineCatalog();
     this.ngZone.runOutsideAngular(() => {
-      void this.hydrateBundledFirestoreSnapshot().then(() => this.syncFromFirestore());
+      void this.hydrateBundledFirestoreSnapshot().then(() => {
+        this.startRealtimeSync();
+      });
       try {
-        onAuthStateChanged(this.fb.auth, (user) => {
+        const authUnsub = onAuthStateChanged(this.fb.auth, (user) => {
           if (user) {
-            void this.syncFromFirestore();
+            if (!this.realtimeStarted) {
+              this.startRealtimeSync();
+            } else {
+              void this.syncFromFirestore();
+            }
           }
         });
+        this.liveUnsubscribers.push(authUnsub);
       } catch {
         // Test environment without initialized Firebase Auth
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    for (const unsub of this.liveUnsubscribers) {
+      try {
+        unsub();
+      } catch {
+        // Ignore teardown errors
+      }
+    }
+    this.liveUnsubscribers.length = 0;
+    this.realtimeStarted = false;
   }
 
   async publishNewsArticle(article: TourismNewsItem): Promise<{ syncedToCloud: boolean }> {
@@ -1278,8 +1301,8 @@ export class TourismDataService {
     try {
       const snapshot = {
         savedAt: Date.now(),
-        destinations: this.destinationsSubject.value.slice(0, 220),
-        news: this.newsSubject.value.slice(0, 30),
+        destinations: this.destinationsSubject.value.slice(0, 600),
+        news: this.newsSubject.value.slice(0, 50),
       };
       globalThis.localStorage?.setItem(this.offlineCatalogKey, JSON.stringify(snapshot));
     } catch {
@@ -1354,101 +1377,271 @@ export class TourismDataService {
     }
   }
 
+  private mapFirestoreCommunityPost(id: string, data: Record<string, unknown>): RemoteCommunityPost | null {
+    const placeText = String(data['location'] ?? data['place'] ?? data['title'] ?? '').trim();
+    const tipText = String(data['tip'] ?? data['copy'] ?? data['content'] ?? '').trim();
+    if (!placeText || !tipText) return null;
+    const rawDate = String(data['createdAt'] ?? '');
+    const parsedTs = Date.parse(rawDate) || Date.now();
+    const formattedDate = new Date(parsedTs).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' });
+    const rawImages = Array.isArray(data['images'])
+      ? (data['images'] as unknown[]).filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+      : undefined;
+    const rawTags = Array.isArray(data['tags'])
+      ? (data['tags'] as unknown[]).filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+      : undefined;
+    const rawAcc = Array.isArray(data['accessibilityTags'])
+      ? (data['accessibilityTags'] as unknown[]).filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+      : undefined;
+    return {
+      id: `fs-${id}`,
+      state: String(data['state'] ?? 'Kuala Lumpur'),
+      category: this.normalizePostCategory(data['category']),
+      status: data['status'] === 'Verified' ? 'Verified' : 'In review',
+      author: String(data['author'] ?? 'MyTravel Explorer'),
+      initials: typeof data['initials'] === 'string' ? data['initials'] : undefined,
+      date: { EN: formattedDate, BM: formattedDate },
+      place: this.toLocalized(data['place'] ?? placeText, placeText),
+      copy: this.toLocalized(data['copy'] ?? tipText, tipText),
+      longCopy: data['longCopy'] ? this.toLocalized(data['longCopy']) : undefined,
+      images: rawImages && rawImages.length > 0 ? rawImages : undefined,
+      tags: rawTags && rawTags.length > 0 ? rawTags : undefined,
+      transitTip: data['transitTip'] ? this.toLocalized(data['transitTip']) : undefined,
+      openHours: typeof data['openHours'] === 'string' ? data['openHours'] : undefined,
+      budget: typeof data['budget'] === 'string' ? data['budget'] : undefined,
+      accessibilityTags: rawAcc && rawAcc.length > 0 ? rawAcc : undefined,
+      points: Number(data['points'] ?? 20),
+      helpful: Number(data['helpful'] ?? 0),
+      image: typeof data['image'] === 'string' ? data['image'] : typeof data['imageUrl'] === 'string' ? data['imageUrl'] : (rawImages?.[0] ?? null),
+      createdAt: parsedTs,
+    };
+  }
+
+  private mapFirestoreNotice(id: string, data: Record<string, unknown>): RemoteTravelNotice | null {
+    const title = this.toLocalized(data['title']);
+    if (!title.EN) return null;
+    const levelRaw = String(data['level'] ?? 'ADVISORY').toUpperCase();
+    const level: 'CRITICAL' | 'DISRUPTION' | 'ADVISORY' =
+      levelRaw === 'CRITICAL' ? 'CRITICAL' : levelRaw === 'DISRUPTION' ? 'DISRUPTION' : 'ADVISORY';
+    const color = level === 'CRITICAL' ? '#dc2626' : level === 'DISRUPTION' ? '#d97706' : '#0284c7';
+    const catRaw = String(data['category'] ?? 'Transit');
+    const category: 'Transit' | 'Destinations' | 'Weather' =
+      catRaw === 'Weather' ? 'Weather' : catRaw === 'Destinations' ? 'Destinations' : 'Transit';
+    return {
+      id: `fs-notice-${id}`,
+      level,
+      color,
+      title,
+      place: this.toLocalized(data['place'] ?? data['description'], ''),
+      time: String(data['time'] ?? 'Live'),
+      category,
+    };
+  }
+
+  private mapFirestoreNewsItem(id: string, data: Record<string, unknown>): TourismNewsItem | null {
+    const title = this.toLocalized(data['title']);
+    if (!title.EN) return null;
+    const catRaw = String(data['category'] ?? 'media');
+    const category: TourismNewsCategory =
+      catRaw === 'trade' ? 'trade' : catRaw === 'publication' ? 'publication' : 'media';
+    return {
+      id,
+      category,
+      date: String(data['date'] ?? '2026-11-01'),
+      month: Number(data['month'] ?? 11),
+      datelineCity: String(data['datelineCity'] ?? 'PUTRAJAYA'),
+      title,
+      excerpt: this.toLocalized(data['excerpt']),
+      body: this.toLocalized(data['body'] ?? data['excerpt']),
+      badge: this.toLocalized(data['badge'], category === 'trade' ? 'Trade Friends' : category === 'publication' ? 'Official Report' : 'Media Release'),
+      image: String(data['image'] ?? 'assets/mytravel/melaka.png'),
+      officialUrl: String(data['officialUrl'] ?? 'https://www.tourism.gov.my/media'),
+      relatedState: typeof data['relatedState'] === 'string' ? data['relatedState'] : undefined,
+    };
+  }
+
+  private emitMergedDestinationBuckets(): void {
+    const combined: TourismDestination[] = [];
+    for (const colName of ['attdatas', 'malaysia_pois', 'tourism_destinations']) {
+      const bucket = this.destinationBuckets.get(colName);
+      if (bucket && bucket.length > 0) {
+        combined.push(...bucket);
+      }
+    }
+    if (combined.length > 0) {
+      this.ngZone.run(() => {
+        this.destinationsSubject.next(this.mergeDestinations(combined));
+      });
+      this.persistOfflineCatalog();
+    }
+  }
+
+  private emitMergedEventBuckets(): void {
+    const combined: TourismEvent[] = [];
+    const seenIds = new Set<string>();
+    for (const colName of ['eventdatas', 'events', 'tourism_events']) {
+      const bucket = this.eventBuckets.get(colName);
+      if (!bucket) continue;
+      for (const item of bucket) {
+        if (!seenIds.has(item.id)) {
+          seenIds.add(item.id);
+          combined.push(item);
+        }
+      }
+    }
+    if (combined.length > 0) {
+      this.ngZone.run(() => {
+        const mergedEvents = [
+          ...combined,
+          ...SEEDED_TOURISM_EVENTS.filter((e) => !seenIds.has(e.id)),
+        ];
+        this.eventsSubject.next(mergedEvents);
+      });
+    }
+  }
+
+  private startRealtimeSync(): void {
+    if (this.realtimeStarted || !this.fb?.db) return;
+    this.realtimeStarted = true;
+
+    const attach = (colName: string, onDocs: (docs: Array<{ id: string; data: Record<string, unknown> }>) => void) => {
+      try {
+        const unsub = onSnapshot(
+          collection(this.fb.db, colName),
+          (snap) => {
+            const rows: Array<{ id: string; data: Record<string, unknown> }> = [];
+            snap.forEach((docSnap) => {
+              rows.push({ id: docSnap.id, data: docSnap.data() as Record<string, unknown> });
+            });
+            onDocs(rows);
+          },
+          () => {
+            // Ignore restricted/offline collection listener errors
+          },
+        );
+        this.liveUnsubscribers.push(unsub);
+      } catch {
+        // Test environment without initialized Firestore
+      }
+    };
+
+    // 1. Live Firestore Attractions — merge ALL crawled/distilled collections in real time
+    for (const colName of ['attdatas', 'malaysia_pois', 'tourism_destinations']) {
+      attach(colName, (rows) => {
+        const mapped = rows
+          .map((row) => this.mapFirestoreAttraction(row.id, row.data))
+          .filter((item): item is TourismDestination => item !== null);
+        this.destinationBuckets.set(colName, mapped);
+        this.emitMergedDestinationBuckets();
+      });
+    }
+
+    // 2. Live Firestore Events — merge all event collections in real time
+    for (const colName of ['eventdatas', 'events', 'tourism_events']) {
+      attach(colName, (rows) => {
+        const mapped = rows
+          .map((row) => this.mapFirestoreEvent(row.id, row.data))
+          .filter((item): item is TourismEvent => item !== null);
+        this.eventBuckets.set(colName, mapped);
+        this.emitMergedEventBuckets();
+      });
+    }
+
+    // 3. Community Posts ('community_posts')
+    attach('community_posts', (rows) => {
+      const remotePosts = rows
+        .map((row) => this.mapFirestoreCommunityPost(row.id, row.data))
+        .filter((item): item is RemoteCommunityPost => item !== null);
+      if (remotePosts.length > 0) {
+        this.ngZone.run(() => {
+          const mergedPosts = [
+            ...remotePosts,
+            ...SEEDED_REMOTE_COMMUNITY_POSTS.filter(
+              (seed) => !remotePosts.some((r) => r.place.EN.toLowerCase() === seed.place.EN.toLowerCase()),
+            ),
+          ];
+          this.communityPostsSubject.next(mergedPosts);
+        });
+      }
+    });
+
+    // 4. Travel Notices ('travel_notices')
+    attach('travel_notices', (rows) => {
+      const remoteNotices = rows
+        .map((row) => this.mapFirestoreNotice(row.id, row.data))
+        .filter((item): item is RemoteTravelNotice => item !== null);
+      if (remoteNotices.length > 0) {
+        this.ngZone.run(() => {
+          this.travelNoticesSubject.next(remoteNotices);
+        });
+      }
+    });
+
+    // 5. Tourism Malaysia News & Media ('tourism_news')
+    attach('tourism_news', (rows) => {
+      const remoteNews = rows
+        .map((row) => this.mapFirestoreNewsItem(row.id, row.data))
+        .filter((item): item is TourismNewsItem => item !== null);
+      if (remoteNews.length > 0) {
+        this.ngZone.run(() => {
+          const mergedNews = [
+            ...remoteNews,
+            ...SEEDED_TOURISM_NEWS.filter((n) => !remoteNews.some((r) => r.id === n.id)),
+          ].sort((a, b) => b.date.localeCompare(a.date));
+          this.newsSubject.next(mergedNews);
+        });
+        this.persistOfflineCatalog();
+      }
+    });
+  }
+
   private async syncFromFirestore(): Promise<void> {
     if (this.syncInFlight) return;
     this.syncInFlight = true;
     try {
       // 1. Live Firestore Attractions ('attdatas', 'malaysia_pois', 'tourism_destinations')
-      const remoteDestinations: TourismDestination[] = [];
       for (const colName of ['attdatas', 'malaysia_pois', 'tourism_destinations']) {
         try {
           const snap = await getDocs(collection(this.fb.db, colName));
+          const mapped: TourismDestination[] = [];
           snap.forEach((docSnap) => {
-            const mapped = this.mapFirestoreAttraction(docSnap.id, docSnap.data() as Record<string, unknown>);
-            if (mapped && !remoteDestinations.some((r) => r.id === mapped.id || r.name.toLowerCase() === mapped.name.toLowerCase())) {
-              remoteDestinations.push(mapped);
-            }
+            const item = this.mapFirestoreAttraction(docSnap.id, docSnap.data() as Record<string, unknown>);
+            if (item) mapped.push(item);
           });
-          if (remoteDestinations.length > 0) break;
+          if (mapped.length > 0) {
+            this.destinationBuckets.set(colName, mapped);
+          }
         } catch {
           // Collection unavailable or restricted
         }
       }
-      if (remoteDestinations.length > 0) {
-        this.ngZone.run(() => {
-          this.destinationsSubject.next(this.mergeDestinations(remoteDestinations));
-        });
-      }
+      this.emitMergedDestinationBuckets();
 
       // 2. Live Firestore Events ('eventdatas', 'events', 'tourism_events')
-      const remoteEvents: TourismEvent[] = [];
       for (const colName of ['eventdatas', 'events', 'tourism_events']) {
         try {
           const snap = await getDocs(collection(this.fb.db, colName));
+          const mapped: TourismEvent[] = [];
           snap.forEach((docSnap) => {
-            const mapped = this.mapFirestoreEvent(docSnap.id, docSnap.data() as Record<string, unknown>);
-            if (mapped && !remoteEvents.some((r) => r.id === mapped.id)) {
-              remoteEvents.push(mapped);
-            }
+            const item = this.mapFirestoreEvent(docSnap.id, docSnap.data() as Record<string, unknown>);
+            if (item) mapped.push(item);
           });
-          if (remoteEvents.length > 0) break;
+          if (mapped.length > 0) {
+            this.eventBuckets.set(colName, mapped);
+          }
         } catch {
           // Collection unavailable or restricted
         }
       }
-      if (remoteEvents.length > 0) {
-        this.ngZone.run(() => {
-          const mergedEvents = [
-            ...remoteEvents,
-            ...SEEDED_TOURISM_EVENTS.filter((e) => !remoteEvents.some((r) => r.id === e.id)),
-          ];
-          this.eventsSubject.next(mergedEvents);
-        });
-      }
+      this.emitMergedEventBuckets();
 
       // 3. Community Posts ('community_posts')
       try {
         const postSnap = await getDocs(collection(this.fb.db, 'community_posts'));
         const remotePosts: RemoteCommunityPost[] = [];
         postSnap.forEach((docSnap) => {
-          const data = docSnap.data() as Record<string, unknown>;
-          const placeText = String(data['location'] ?? data['place'] ?? data['title'] ?? '').trim();
-          const tipText = String(data['tip'] ?? data['copy'] ?? data['content'] ?? '').trim();
-          if (!placeText || !tipText) return;
-          const rawDate = String(data['createdAt'] ?? '');
-          const parsedTs = Date.parse(rawDate) || Date.now();
-          const formattedDate = new Date(parsedTs).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' });
-          const rawImages = Array.isArray(data['images'])
-            ? (data['images'] as unknown[]).filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
-            : undefined;
-          const rawTags = Array.isArray(data['tags'])
-            ? (data['tags'] as unknown[]).filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
-            : undefined;
-          const rawAcc = Array.isArray(data['accessibilityTags'])
-            ? (data['accessibilityTags'] as unknown[]).filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
-            : undefined;
-          remotePosts.push({
-            id: `fs-${docSnap.id}`,
-            state: String(data['state'] ?? 'Kuala Lumpur'),
-            category: this.normalizePostCategory(data['category']),
-            status: data['status'] === 'Verified' ? 'Verified' : 'In review',
-            author: String(data['author'] ?? 'MyTravel Explorer'),
-            initials: typeof data['initials'] === 'string' ? data['initials'] : undefined,
-            date: { EN: formattedDate, BM: formattedDate },
-            place: this.toLocalized(data['place'] ?? placeText, placeText),
-            copy: this.toLocalized(data['copy'] ?? tipText, tipText),
-            longCopy: data['longCopy'] ? this.toLocalized(data['longCopy']) : undefined,
-            images: rawImages && rawImages.length > 0 ? rawImages : undefined,
-            tags: rawTags && rawTags.length > 0 ? rawTags : undefined,
-            transitTip: data['transitTip'] ? this.toLocalized(data['transitTip']) : undefined,
-            openHours: typeof data['openHours'] === 'string' ? data['openHours'] : undefined,
-            budget: typeof data['budget'] === 'string' ? data['budget'] : undefined,
-            accessibilityTags: rawAcc && rawAcc.length > 0 ? rawAcc : undefined,
-            points: Number(data['points'] ?? 20),
-            helpful: Number(data['helpful'] ?? 0),
-            image: typeof data['image'] === 'string' ? data['image'] : typeof data['imageUrl'] === 'string' ? data['imageUrl'] : (rawImages?.[0] ?? null),
-            createdAt: parsedTs,
-          });
+          const item = this.mapFirestoreCommunityPost(docSnap.id, docSnap.data() as Record<string, unknown>);
+          if (item) remotePosts.push(item);
         });
         if (remotePosts.length > 0) {
           this.ngZone.run(() => {
@@ -1470,57 +1663,25 @@ export class TourismDataService {
         const noticeSnap = await getDocs(collection(this.fb.db, 'travel_notices'));
         const remoteNotices: RemoteTravelNotice[] = [];
         noticeSnap.forEach((docSnap) => {
-          const data = docSnap.data() as Record<string, unknown>;
-          const title = this.toLocalized(data['title']);
-          if (!title.EN) return;
-          const levelRaw = String(data['level'] ?? 'ADVISORY').toUpperCase();
-          const level: 'CRITICAL' | 'DISRUPTION' | 'ADVISORY' =
-            levelRaw === 'CRITICAL' ? 'CRITICAL' : levelRaw === 'DISRUPTION' ? 'DISRUPTION' : 'ADVISORY';
-          const color = level === 'CRITICAL' ? '#dc2626' : level === 'DISRUPTION' ? '#d97706' : '#0284c7';
-          const catRaw = String(data['category'] ?? 'Transit');
-          const category: 'Transit' | 'Destinations' | 'Weather' =
-            catRaw === 'Weather' ? 'Weather' : catRaw === 'Destinations' ? 'Destinations' : 'Transit';
-          remoteNotices.push({
-            id: `fs-notice-${docSnap.id}`,
-            level,
-            color,
-            title,
-            place: this.toLocalized(data['place'] ?? data['description'], ''),
-            time: String(data['time'] ?? 'Live'),
-            category,
-          });
+          const item = this.mapFirestoreNotice(docSnap.id, docSnap.data() as Record<string, unknown>);
+          if (item) remoteNotices.push(item);
         });
         if (remoteNotices.length > 0) {
-          this.travelNoticesSubject.next(remoteNotices);
+          this.ngZone.run(() => {
+            this.travelNoticesSubject.next(remoteNotices);
+          });
         }
       } catch {
         // Collection unavailable or restricted
       }
+
       // 5. Tourism Malaysia News & Media ('tourism_news')
       try {
         const newsSnap = await getDocs(collection(this.fb.db, 'tourism_news'));
         const remoteNews: TourismNewsItem[] = [];
         newsSnap.forEach((docSnap) => {
-          const data = docSnap.data() as Record<string, unknown>;
-          const title = this.toLocalized(data['title']);
-          if (!title.EN) return;
-          const catRaw = String(data['category'] ?? 'media');
-          const category: TourismNewsCategory =
-            catRaw === 'trade' ? 'trade' : catRaw === 'publication' ? 'publication' : 'media';
-          remoteNews.push({
-            id: docSnap.id,
-            category,
-            date: String(data['date'] ?? '2026-11-01'),
-            month: Number(data['month'] ?? 11),
-            datelineCity: String(data['datelineCity'] ?? 'PUTRAJAYA'),
-            title,
-            excerpt: this.toLocalized(data['excerpt']),
-            body: this.toLocalized(data['body'] ?? data['excerpt']),
-            badge: this.toLocalized(data['badge'], category === 'trade' ? 'Trade Friends' : category === 'publication' ? 'Official Report' : 'Media Release'),
-            image: String(data['image'] ?? 'assets/mytravel/melaka.png'),
-            officialUrl: String(data['officialUrl'] ?? 'https://www.tourism.gov.my/media'),
-            relatedState: typeof data['relatedState'] === 'string' ? data['relatedState'] : undefined,
-          });
+          const item = this.mapFirestoreNewsItem(docSnap.id, docSnap.data() as Record<string, unknown>);
+          if (item) remoteNews.push(item);
         });
         if (remoteNews.length > 0) {
           this.ngZone.run(() => {

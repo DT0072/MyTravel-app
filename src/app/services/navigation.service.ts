@@ -1,9 +1,10 @@
-import { Injectable, inject } from '@angular/core';
-import { Observable, from as fromPromise, of } from 'rxjs';
+import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Observable, Subscription, from as fromPromise, of } from 'rxjs';
 
 import { AppLanguage } from './accessibility-preferences.service';
 import { GtfsRaptorItinerary, GtfsRaptorService } from './gtfs-raptor.service';
 import { GtfsRealtimeService } from './gtfs-realtime.service';
+import { TourismDataService } from './tourism-data.service';
 
 export interface NavigationRequest {
   from: string;
@@ -554,12 +555,34 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
 @Injectable({
   providedIn: 'root',
 })
-export class NavigationService {
+export class NavigationService implements OnDestroy {
   private readonly gtfsRaptor = inject(GtfsRaptorService);
   private readonly gtfsRealtime = inject(GtfsRealtimeService);
+  private readonly tourismData = inject(TourismDataService, { optional: true });
+  private readonly subscriptions = new Subscription();
+  private dynamicPoiLocations: TransitLocationSuggestion[] = [];
 
   constructor() {
     void this.gtfsRaptor.loadBundle();
+    if (this.tourismData?.destinations$) {
+      this.subscriptions.add(
+        this.tourismData.destinations$.subscribe((destinations) => {
+          this.dynamicPoiLocations = destinations
+            .filter((dest) => Number.isFinite(dest.lat) && Number.isFinite(dest.lng))
+            .map((dest) => ({
+              name: dest.name,
+              subtitle: dest.nearestHub ? `${dest.nearestHub} · ${dest.transitLine}` : dest.transitLine,
+              state: dest.state,
+              lat: dest.lat,
+              lng: dest.lng,
+            }));
+        }),
+      );
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   getModes(): string[] {
@@ -577,13 +600,13 @@ export class NavigationService {
       if (status.line.includes('Rapid Bus') && rt.feeds['rapid-kl-bus'].ok) {
         const busCount = rt.feeds['rapid-kl-bus'].vehicleCount + rt.feeds['rapid-kl-bus-mrtfeeder'].vehicleCount;
         state = language === 'BM'
-          ? `${busCount} bas aktif (GTFS-RT)`
-          : `${busCount} live buses (GTFS-RT)`;
+          ? `${busCount} bas aktif langsung`
+          : `${busCount} live buses`;
       } else if (status.line.includes('KTM') && rt.feeds.ktmb.ok && rt.feeds.ktmb.vehicleCount > 0) {
         const ktmCount = rt.feeds.ktmb.vehicleCount;
         state = language === 'BM'
-          ? `${ktmCount} tren aktif (GTFS-RT)`
-          : `${ktmCount} live trains (GTFS-RT)`;
+          ? `${ktmCount} tren aktif langsung`
+          : `${ktmCount} live trains`;
       }
       return {
         line: status.line,
@@ -608,9 +631,19 @@ export class NavigationService {
         || loc.subtitle.toLowerCase().includes(q)
         || loc.state.toLowerCase().includes(q),
     );
+    const seen = new Set(curated.map((c) => c.name.toLowerCase()));
+    const firestoreHits = this.dynamicPoiLocations
+      .filter((loc) => {
+        const key = loc.name.toLowerCase();
+        if (seen.has(key)) return false;
+        const matches = key.includes(q) || loc.subtitle.toLowerCase().includes(q) || loc.state.toLowerCase().includes(q);
+        if (matches) seen.add(key);
+        return matches;
+      })
+      .slice(0, 6);
     const gtfsHits = this.gtfsRaptor
       .searchCachedStops(query, 6)
-      .filter((hit) => !curated.some((c) => c.name.toLowerCase() === hit.name.toLowerCase()))
+      .filter((hit) => !seen.has(hit.name.toLowerCase()))
       .map((hit) => ({
         name: hit.name,
         subtitle: hit.feed.includes('rail') ? 'Rapid KL Rail / BRT Station' : hit.feed.includes('ktmb') ? 'KTMB Station' : 'Rapid KL Bus Stop',
@@ -618,7 +651,7 @@ export class NavigationService {
         lat: hit.lat,
         lng: hit.lng,
       }));
-    return [...curated, ...gtfsHits].slice(0, 8);
+    return [...curated, ...firestoreHits, ...gtfsHits].slice(0, 8);
   }
 
   findLocationCoords(query: string): TransitLocationSuggestion {
@@ -896,6 +929,11 @@ export class NavigationService {
       (loc) => loc.name.toLowerCase() === q || loc.name.toLowerCase().includes(q) || q.includes(loc.name.toLowerCase()),
     );
     if (curated) return curated;
+
+    const dynamicExact = this.dynamicPoiLocations.find(
+      (loc) => loc.name.toLowerCase() === q || loc.name.toLowerCase().includes(q) || q.includes(loc.name.toLowerCase()),
+    );
+    if (dynamicExact) return dynamicExact;
 
     const gtfsHits = this.gtfsRaptor.searchCachedStops(query, 1);
     if (gtfsHits.length > 0) {

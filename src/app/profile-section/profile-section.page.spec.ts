@@ -119,7 +119,7 @@ describe('ProfileSectionPage', () => {
 
     expect(primaryAction.getAttribute('aria-label')).toBe('Buka kebolehcapaian. Membuka kawalan kebolehcapaian.');
     expect(sectionItems[0].getAttribute('aria-label')).toBe(
-      'Bahasa dan rantau. Bahasa Melayu (BM) · Malaysia. Tukar bahasa kandungan dan lokaliti. Membuka ringkasan profil anda.',
+      'Bahasa dan rantau. Bahasa Melayu (BM) · Malaysia. Tukar bahasa kandungan dan lokaliti. Membuka kawalan kebolehcapaian.',
     );
     expect(sectionItems[2].getAttribute('aria-label')).toBe(
       'Kebolehcapaian dan sokongan laluan. 3 bantuan aktif · Laluan mesra akses tidak aktif. Saiz teks: Besar. Membuka kawalan kebolehcapaian.',

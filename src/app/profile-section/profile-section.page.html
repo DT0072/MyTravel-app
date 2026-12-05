@@ -1,6 +1,6 @@
 <ion-content [fullscreen]="true">
   <!-- Shows a dedicated account management page inside the shared tab shell. -->
-  <div class="mt-screen profile-section-screen">
+  <div class="mt-screen profile-section-screen mt-tabbar-scroll-screen">
     <app-topbar
       [language]="language"
       [showNotification]="false"
@@ -22,7 +22,7 @@
     </section>
 
     <div class="mt-page-heading">
-      <h2>{{ content.title }}</h2>
+      <h2>{{ language === 'BM' ? 'Butiran & tindakan' : 'Details & actions' }}</h2>
       <p>{{ content.description }}</p>
     </div>
 

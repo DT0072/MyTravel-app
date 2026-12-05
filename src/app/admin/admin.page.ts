@@ -1,9 +1,16 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AccessibilityPreferencesService, AppLanguage } from '../services/accessibility-preferences.service';
 import { AppStateService, SavedCommunityTip, VerificationSubmission } from '../services/app-state.service';
+import {
+  TourismDataService,
+  TourismDestination,
+  TourismNewsCategory,
+  TourismNewsItem,
+} from '../services/tourism-data.service';
 
-export type AdminSection = 'locations' | 'community' | 'verifications';
+export type AdminSection = 'locations' | 'news' | 'stories' | 'community' | 'verifications';
 export type LocationRecordStatus = 'Needs Review' | 'Verified' | 'Conflict' | 'Rejected';
 
 export interface AdminLocationRecord {
@@ -100,10 +107,12 @@ const INITIAL_ADMIN_LOCATIONS: AdminLocationRecord[] = [
   styleUrls: ['./admin.page.scss'],
   standalone: false,
 })
-export class AdminPage implements OnInit {
+export class AdminPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly appState = inject(AppStateService);
   private readonly a11y = inject(AccessibilityPreferencesService);
+  private readonly tourismData = inject(TourismDataService);
+  private readonly sub = new Subscription();
 
   language: AppLanguage = 'EN';
   activeSection: AdminSection = 'locations';
@@ -115,9 +124,67 @@ export class AdminPage implements OnInit {
   verificationSubmissions: VerificationSubmission[] = [];
   toast = '';
 
+  // News & Media CMS state
+  newsArticles: TourismNewsItem[] = [];
+  editingNewsId: string | null = null;
+  newsDraft = {
+    titleEn: '',
+    titleBm: '',
+    category: 'media' as TourismNewsCategory,
+    date: new Date().toISOString().slice(0, 10),
+    datelineCity: 'PUTRAJAYA',
+    relatedState: 'Penang',
+    image: 'assets/mytravel/melaka.png',
+    officialUrl: 'https://www.tourism.gov.my/media',
+    excerptEn: '',
+    excerptBm: '',
+    bodyEn: '',
+    bodyBm: '',
+  };
+
+  // Heritage Stories CMS state
+  allDestinations: TourismDestination[] = [];
+  storySearchQuery = '';
+  storyStateFilter = 'All';
+  selectedDestination: TourismDestination | null = null;
+  storyDraft = {
+    storyEn: '',
+    storyBm: '',
+    openHours: '',
+    ticketInfo: '',
+    nearestHub: '',
+  };
+  readonly malaysiaStates = [
+    'All', 'Penang', 'Selangor', 'Melaka', 'Kuala Lumpur', 'Perak', 'Sabah',
+    'Sarawak', 'Johor', 'Kedah', 'Pahang', 'Terengganu', 'Kelantan',
+    'Negeri Sembilan', 'Putrajaya', 'Perlis', 'Labuan',
+  ];
+
   ngOnInit(): void {
     this.language = this.a11y.getPreferences().language;
+    this.newsArticles = this.tourismData.getNews();
+    this.allDestinations = this.tourismData.getAllDestinations();
+    if (this.allDestinations.length > 0) {
+      this.selectDestinationForStory(this.allDestinations[0]);
+    }
+    this.sub.add(
+      this.tourismData.news$.subscribe((items) => {
+        this.newsArticles = items;
+      }),
+    );
+    this.sub.add(
+      this.tourismData.destinations$.subscribe((items) => {
+        this.allDestinations = items;
+        if (!this.selectedDestination && items.length > 0) {
+          this.selectDestinationForStory(items[0]);
+        }
+      }),
+    );
     this.refreshData();
+  }
+
+  ngOnDestroy(): void {
+    this.sub.unsubscribe();
   }
 
   ionViewWillEnter(): void {
@@ -194,6 +261,137 @@ export class AdminPage implements OnInit {
         ? `Tip "${tip.location}" dikembalikan ke semakan.`
         : `Tip "${tip.location}" returned to review.`,
     );
+  }
+
+  get filteredStoryDestinations(): TourismDestination[] {
+    const q = this.storySearchQuery.trim().toLowerCase();
+    return this.allDestinations
+      .filter((d) => this.storyStateFilter === 'All' || d.state.toLowerCase() === this.storyStateFilter.toLowerCase())
+      .filter((d) => !q || d.name.toLowerCase().includes(q) || d.state.toLowerCase().includes(q) || d.nearestHub.toLowerCase().includes(q))
+      .slice(0, 40);
+  }
+
+  get destinationsWithStoriesCount(): number {
+    return this.allDestinations.filter((d) => Boolean(d.backgroundStory?.EN)).length;
+  }
+
+  selectDestinationForStory(dest: TourismDestination): void {
+    this.selectedDestination = dest;
+    this.storyDraft = {
+      storyEn: dest.backgroundStory?.EN ?? '',
+      storyBm: dest.backgroundStory?.BM ?? '',
+      openHours: dest.openHours ?? '',
+      ticketInfo: dest.ticketInfo ?? '',
+      nearestHub: dest.nearestHub ?? '',
+    };
+  }
+
+  async saveDestinationStory(): Promise<void> {
+    if (!this.selectedDestination) return;
+    const en = this.storyDraft.storyEn.trim();
+    if (!en) {
+      this.notify(this.language === 'BM' ? 'Sila masukkan kisah warisan (EN).' : 'Please enter the English heritage story.');
+      return;
+    }
+    const bm = this.storyDraft.storyBm.trim() || en;
+    const result = await this.tourismData.updateDestinationStory(this.selectedDestination.id, {
+      backgroundStory: { EN: en, BM: bm },
+      openHours: this.storyDraft.openHours,
+      ticketInfo: this.storyDraft.ticketInfo,
+      nearestHub: this.storyDraft.nearestHub,
+    });
+    const updated = this.allDestinations.find((d) => d.id === this.selectedDestination?.id);
+    if (updated) {
+      this.selectedDestination = updated;
+    }
+    this.notify(
+      result.syncedToCloud
+        ? (this.language === 'BM' ? 'Kisah warisan disegerakkan ke Firestore & Teroka.' : 'Heritage story synced to Firestore & Explore.')
+        : (this.language === 'BM' ? 'Kisah warisan dikemas kini dalam aplikasi (mod setempat).' : 'Heritage story updated live in app (local cache).'),
+    );
+  }
+
+  editNewsArticle(article: TourismNewsItem): void {
+    this.editingNewsId = article.id;
+    this.newsDraft = {
+      titleEn: article.title.EN,
+      titleBm: article.title.BM,
+      category: article.category,
+      date: article.date,
+      datelineCity: article.datelineCity,
+      relatedState: article.relatedState || 'Penang',
+      image: article.image,
+      officialUrl: article.officialUrl,
+      excerptEn: article.excerpt.EN,
+      excerptBm: article.excerpt.BM,
+      bodyEn: article.body.EN,
+      bodyBm: article.body.BM,
+    };
+  }
+
+  resetNewsDraft(): void {
+    this.editingNewsId = null;
+    this.newsDraft = {
+      titleEn: '',
+      titleBm: '',
+      category: 'media',
+      date: new Date().toISOString().slice(0, 10),
+      datelineCity: 'PUTRAJAYA',
+      relatedState: 'Penang',
+      image: 'assets/mytravel/melaka.png',
+      officialUrl: 'https://www.tourism.gov.my/media',
+      excerptEn: '',
+      excerptBm: '',
+      bodyEn: '',
+      bodyBm: '',
+    };
+  }
+
+  async publishNews(): Promise<void> {
+    const titleEn = this.newsDraft.titleEn.trim();
+    const excerptEn = this.newsDraft.excerptEn.trim();
+    if (!titleEn || !excerptEn) {
+      this.notify(this.language === 'BM' ? 'Tajuk dan ringkasan (EN) diperlukan.' : 'Title and excerpt (EN) are required.');
+      return;
+    }
+    const parsedMonth = Number((this.newsDraft.date || '2026-11-01').split('-')[1]) || 11;
+    const badgeMap: Record<TourismNewsCategory, { EN: string; BM: string }> = {
+      media: { EN: 'Media Release', BM: 'Siaran Media' },
+      trade: { EN: 'Trade Friends', BM: 'Rakan Industri' },
+      publication: { EN: 'Official Report', BM: 'Laporan Rasmi' },
+    };
+    const article: TourismNewsItem = {
+      id: this.editingNewsId || `news-cms-${Date.now()}`,
+      category: this.newsDraft.category,
+      date: this.newsDraft.date || '2026-11-15',
+      month: parsedMonth,
+      datelineCity: this.newsDraft.datelineCity.trim().toUpperCase() || 'PUTRAJAYA',
+      title: { EN: titleEn, BM: this.newsDraft.titleBm.trim() || titleEn },
+      excerpt: { EN: excerptEn, BM: this.newsDraft.excerptBm.trim() || excerptEn },
+      body: {
+        EN: this.newsDraft.bodyEn.trim() || excerptEn,
+        BM: this.newsDraft.bodyBm.trim() || this.newsDraft.bodyEn.trim() || excerptEn,
+      },
+      badge: badgeMap[this.newsDraft.category],
+      image: this.newsDraft.image.trim() || 'assets/mytravel/melaka.png',
+      officialUrl: this.newsDraft.officialUrl.trim() || 'https://www.tourism.gov.my/media',
+      relatedState: this.newsDraft.relatedState || undefined,
+    };
+    const result = await this.tourismData.publishNewsArticle(article);
+    this.resetNewsDraft();
+    this.notify(
+      result.syncedToCloud
+        ? (this.language === 'BM' ? 'Artikel berita diterbitkan ke Firestore & Tab Teroka!' : 'News article published to Firestore & Explore!')
+        : (this.language === 'BM' ? 'Artikel berita diterbitkan secara langsung dalam aplikasi.' : 'News article published live in app.'),
+    );
+  }
+
+  async deleteNews(article: TourismNewsItem): Promise<void> {
+    await this.tourismData.deleteNewsArticle(article.id);
+    if (this.editingNewsId === article.id) {
+      this.resetNewsDraft();
+    }
+    this.notify(this.language === 'BM' ? 'Artikel berita dipadamkan.' : 'News article removed.');
   }
 
   private refreshData(): void {

@@ -1,5 +1,5 @@
 import { Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, skip } from 'rxjs';
 import { AccessibilityPreferencesService, AppLanguage } from '../services/accessibility-preferences.service';
 import { AppJourney, AppStateService } from '../services/app-state.service';
@@ -10,6 +10,8 @@ import {
   TourismDataService,
   TourismDestination,
   TourismEvent,
+  TourismNewsCategory,
+  TourismNewsItem,
 } from '../services/tourism-data.service';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
 import {
@@ -51,6 +53,25 @@ interface NicheExperienceCard {
   category: DestinationCategory;
   title: LocalizedText;
   quote: LocalizedText;
+}
+
+interface CuratedRailTrailStop {
+  name: string;
+  transitTip: LocalizedText;
+  duration: string;
+}
+
+interface CuratedRailTrail {
+  id: string;
+  state: string;
+  badge: LocalizedText;
+  title: LocalizedText;
+  summary: LocalizedText;
+  durationLabel: string;
+  ecoPoints: number;
+  image: string;
+  transitPassHint: LocalizedText;
+  stops: CuratedRailTrailStop[];
 }
 
 const HOME_COPY = {
@@ -210,6 +231,54 @@ const HOME_COPY = {
   standardTerrain: { EN: 'Check local terrain on arrival', BM: 'Semak rupa bumi setempat apabila tiba' },
   viewChallengesAction: { EN: 'View challenges', BM: 'Lihat cabaran' },
   viewCommunityAction: { EN: 'Open community meetup', BM: 'Buka perjumpaan komuniti' },
+  spotlightKicker: { EN: 'TOURISM MALAYSIA · ALL 13 STATES & 3 FTs', BM: 'TOURISM MALAYSIA · 13 NEGERI & 3 WILAYAH' },
+  spotlightTitle: { EN: 'Discover Malaysia by State', BM: 'Terokai Malaysia Mengikut Negeri' },
+  spotlightViewAll: { EN: 'Browse all ›', BM: 'Lihat semua ›' },
+  allStatesChip: { EN: 'All states', BM: 'Semua negeri' },
+  storyBadge: { EN: 'Background story', BM: 'Kisah warisan' },
+  backgroundStoryTitle: { EN: 'Background & heritage story', BM: 'Latar belakang & kisah warisan' },
+  listenStory: { EN: 'Listen', BM: 'Dengar' },
+  stopAudio: { EN: 'Stop audio', BM: 'Henti audio' },
+  audioUnavailableToast: { EN: 'Audio playback is not supported on this browser.', BM: 'Main balik audio tidak disokong pada pelayar ini.' },
+  newsMonthAll: { EN: 'All months', BM: 'Semua bulan' },
+  highlightsTitle: { EN: 'Highlights & tips', BM: 'Sorotan & tip pelawat' },
+  ticketInfoLabel: { EN: 'Admission & tickets', BM: 'Tiket & kemasukan' },
+  bestTimeLabel: { EN: 'Best time to visit', BM: 'Masa terbaik melawat' },
+  upcomingEventsKicker: { EN: 'VISIT MALAYSIA 2026 CALENDAR', BM: 'KALENDAR TAHUN MELAWAT MALAYSIA 2026' },
+  upcomingEventsTitle: { EN: 'Upcoming events & festivals', BM: 'Acara & festival akan datang' },
+  upcomingEventsAction: { EN: 'Full calendar ›', BM: 'Kalendar penuh ›' },
+  newsSectionKicker: { EN: 'TOURISM MALAYSIA · WHAT’S NEW', BM: 'TOURISM MALAYSIA · TERKINI' },
+  newsSectionTitle: { EN: 'News & Media releases', BM: 'Berita & Siaran Media' },
+  newsSectionAction: { EN: 'All news ›', BM: 'Semua berita ›' },
+  newsSheetKicker: { EN: 'NEWS & MEDIA', BM: 'BERITA & MEDIA' },
+  newsSheetTitle: { EN: 'Tourism Malaysia News & Media', BM: 'Berita & Media Tourism Malaysia' },
+  closeNewsSheet: { EN: 'Close News & Media panel', BM: 'Tutup panel Berita & Media' },
+  newsTabAll: { EN: 'All', BM: 'Semua' },
+  newsTabMedia: { EN: 'Media Releases', BM: 'Siaran Media' },
+  newsTabTrade: { EN: 'Trade Friends', BM: 'Rakan Industri' },
+  newsTabPublications: { EN: 'Publications', BM: 'Penerbitan' },
+  newsSearchPlaceholder: { EN: 'Search press releases, states, topics...', BM: 'Cari siaran media, negeri, topik...' },
+  backToNews: { EN: 'Back to news', BM: 'Kembali ke berita' },
+  readArticle: { EN: 'Read more ›', BM: 'Baca lanjut ›' },
+  exploreStateBtn: { EN: 'Explore places in', BM: 'Teroka destinasi di' },
+  readOnOfficialSite: { EN: 'Read on Tourism Malaysia', BM: 'Baca di Tourism Malaysia' },
+  trailsKicker: { EN: 'CAR-FREE MALAYSIA ITINERARIES', BM: 'ITINERARI MALAYSIA BEBAS KERETA' },
+  trailsTitle: { EN: 'Curated Day-Trip Rail Trails', BM: 'Jejak Rel & Warisan Sehari' },
+  trailsAction: { EN: 'Plan custom ›', BM: 'Rancang sendiri ›' },
+  trailSheetKicker: { EN: 'CURATED TRANSIT TRAIL', BM: 'JEJAK TRANSIT PILIHAN' },
+  closeTrailSheet: { EN: 'Close curated trail panel', BM: 'Tutup panel jejak pilihan' },
+  trailStopsTitle: { EN: 'Stop-by-stop itinerary', BM: 'Itinerari hentian demi hentian' },
+  trailStartFirstStop: { EN: 'Start Stop 1 in Navigation', BM: 'Mulakan Hentian 1 dalam Navigasi' },
+  trailTransitPassLabel: { EN: 'Recommended transit pass', BM: 'Pas transit disyorkan' },
+  galleryCarouselAria: { EN: 'Destination photo gallery', BM: 'Galeri foto destinasi' },
+  galleryPrevSlide: { EN: 'Previous photo', BM: 'Foto sebelumnya' },
+  galleryNextSlide: { EN: 'Next photo', BM: 'Foto seterusnya' },
+  galleryChoosePhoto: { EN: 'Choose a photo', BM: 'Pilih foto' },
+  galleryPhotoOf: { EN: 'Photo {n} of {total}', BM: 'Foto {n} daripada {total}' },
+  passportCheckInBtn: { EN: 'Collect {state} stamp (+50 pts)', BM: 'Kumpul cop {state} (+50 mata)' },
+  passportCollectedBtn: { EN: '{state} stamp collected ✓', BM: 'Cop {state} dikumpul ✓' },
+  passportSignInPrompt: { EN: 'Sign in to collect your Digital Passport state stamps.', BM: 'Log masuk untuk mengumpul cop negeri Pasport Digital anda.' },
+  passportUnlockedToast: { EN: '{state} Digital Passport stamp unlocked! +50 Eco-Points.', BM: 'Cop Pasport Digital {state} dibuka! +50 Mata Eko.' },
 } as const;
 
 @Component({
@@ -224,6 +293,7 @@ export class Tab1Page implements OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly passportService = inject(PassportService);
   private readonly tourismDataService = inject(TourismDataService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authSubscription = new Subscription();
   private readonly uiTimeouts = new ManagedTimeouts();
@@ -232,6 +302,8 @@ export class Tab1Page implements OnDestroy {
   @ViewChild('eventsSheet') private eventsSheetRef?: ElementRef<HTMLElement>;
   @ViewChild('exploreSheet') private exploreSheetRef?: ElementRef<HTMLElement>;
   @ViewChild('journeySheet') private journeySheetRef?: ElementRef<HTMLElement>;
+  @ViewChild('newsSheet') private newsSheetRef?: ElementRef<HTMLElement>;
+  @ViewChild('trailSheet') private trailSheetRef?: ElementRef<HTMLElement>;
   readonly copy = HOME_COPY;
   currentUser: UserProfile | null = this.authService.currentUser;
 
@@ -240,7 +312,7 @@ export class Tab1Page implements OnDestroy {
   }
 
   language: AppLanguage = 'EN';
-  activeSheet: 'verification' | 'events' | 'explore' | 'journey' | null = null;
+  activeSheet: 'verification' | 'events' | 'explore' | 'journey' | 'news' | 'trail' | null = null;
   toast = '';
   verificationAnswer: 'yes' | 'no' | null = null;
   verificationNote = '';
@@ -261,14 +333,197 @@ export class Tab1Page implements OnDestroy {
 
   heroDestinations: TourismDestination[] = [];
   allDestinations: TourismDestination[] = [];
+  tourismNews: TourismNewsItem[] = [];
   heroSlideIndex = 0;
   heroCarouselPaused = false;
+  spotlightState = 'Penang';
+  exploreStateFilter = 'All';
   exploreCategory: 'all' | DestinationCategory = 'all';
   exploreSearchQuery = '';
   eventsFilterTab: 'all' | 'events' | 'webinars' = 'all';
   eventsSearchQuery = '';
+  newsFilterTab: 'all' | TourismNewsCategory = 'all';
+  newsMonthFilter: 'all' | number = 'all';
+  newsSearchQuery = '';
   selectedEvent: HomeEvent | null = null;
   selectedDestination: TourismDestination | null = null;
+  gallerySlideIndex = 0;
+  galleryStatusAnnouncement = '';
+  private galleryScrollRaf = 0;
+  selectedNews: TourismNewsItem | null = null;
+  selectedTrail: CuratedRailTrail | null = null;
+  isSpeakingStory = false;
+  wiraBurstActive = false;
+  wiraSpeechVisible = false;
+  wiraSpeechIndex = 0;
+
+  readonly newsMonths: Array<{ value: number; label: string }> = [
+    { value: 11, label: 'NOV' },
+    { value: 10, label: 'OCT' },
+    { value: 9, label: 'SEP' },
+  ];
+
+  readonly spotlightStates: string[] = [
+    'Penang',
+    'Selangor',
+    'Melaka',
+    'Kuala Lumpur',
+    'Perak',
+    'Sabah',
+    'Sarawak',
+    'Johor',
+    'All',
+  ];
+  readonly exploreStates: string[] = [
+    'All',
+    'Penang',
+    'Selangor',
+    'Melaka',
+    'Kuala Lumpur',
+    'Perak',
+    'Sabah',
+    'Sarawak',
+    'Johor',
+    'Kedah',
+    'Pahang',
+    'Terengganu',
+    'Kelantan',
+    'Negeri Sembilan',
+    'Putrajaya',
+    'Perlis',
+    'Labuan',
+  ];
+
+  readonly curatedTrails: CuratedRailTrail[] = [
+    {
+      id: 'trail-penang-unesco',
+      state: 'Penang',
+      badge: { EN: 'Penang · 5 Stops', BM: 'Pulau Pinang · 5 Hentian' },
+      title: { EN: 'George Town UNESCO & Penang Hill Car-Free Day', BM: 'Sehari Bebas Kereta UNESCO George Town & Bukit Bendera' },
+      summary: {
+        EN: 'Walk the historic waterfront jetties, Street of Harmony, and Armenian Street murals before riding Rapid Penang Bus 204 up to Penang Hill.',
+        BM: 'Susuri jeti kaum bersejarah, Jalan Harmoni dan mural Lebuh Armenian sebelum menaiki Bas Rapid Penang 204 ke Bukit Bendera.',
+      },
+      durationLabel: '~6.5 hrs',
+      ecoPoints: 60,
+      image: 'assets/mytravel/george-town.png',
+      transitPassHint: { EN: 'Free Rapid Penang CAT Shuttle + Rapid Penang Bus 204', BM: 'Bas Percuma Rapid Penang CAT + Bas Rapid Penang 204' },
+      stops: [
+        { name: 'Clan Jetties of Penang (Chew Jetty)', transitTip: { EN: '5 min walk from Penang Ferry & Weld Quay Terminal', BM: '5 minit berjalan kaki dari Feri Pulau Pinang & Pengkalan Weld' }, duration: '45 min' },
+        { name: 'Armenian Street & George Town Street Art Trail', transitTip: { EN: '4 min level walk past heritage shophouses', BM: '4 minit berjalan kaki rata melalui rumah kedai warisan' }, duration: '60 min' },
+        { name: 'Leong San Tong Khoo Kongsi', transitTip: { EN: '2 min walk into Cannon Square courtyard', BM: '2 minit berjalan kaki ke halaman Cannon Square' }, duration: '45 min' },
+        { name: 'Kapitan Keling Mosque & Street of Harmony', transitTip: { EN: '5 min walk via Lebuh Pitt', BM: '5 minit berjalan kaki melalui Lebuh Pitt' }, duration: '45 min' },
+        { name: 'Penang Hill & The Habitat Rainforest', transitTip: { EN: 'Rapid Penang Bus 204 from KOMTAR → Funicular Railway', BM: 'Bas Rapid Penang 204 dari KOMTAR → Kereta Api Funikular' }, duration: '2.5 hrs' },
+      ],
+    },
+    {
+      id: 'trail-selangor-rail-nature',
+      state: 'Selangor',
+      badge: { EN: 'Selangor · 4 Stops', BM: 'Selangor · 4 Hentian' },
+      title: { EN: 'Selangor Rail-to-Nature & Royal Heritage Loop', BM: 'Jejak Rel-ke-Alam & Warisan Diraja Selangor' },
+      summary: {
+        EN: 'Ride KTM Komuter and MRT Putrajaya Line from Batu Caves limestone shrines to FRIM UNESCO Rainforest, Shah Alam Blue Mosque, and Royal Klang.',
+        BM: 'Naiki KTM Komuter dan MRT Laluan Putrajaya dari gua batu kapur Batu Caves ke Hutan FRIM UNESCO, Masjid Biru Shah Alam dan Bandar Diraja Klang.',
+      },
+      durationLabel: '~7 hrs',
+      ecoPoints: 80,
+      image: 'assets/Thean-ho-temple.png',
+      transitPassHint: { EN: 'MyCity Pass (LRT/MRT/BRT) + KTM Komuter Klang Valley', BM: 'Pas MyCity (LRT/MRT/BRT) + KTM Komuter Lembah Klang' },
+      stops: [
+        { name: 'Batu Caves & Lord Murugan Temple', transitTip: { EN: 'Direct KTM Komuter from KL Sentral to KTM Batu Caves', BM: 'KTM Komuter terus dari KL Sentral ke KTM Batu Caves' }, duration: '90 min' },
+        { name: 'FRIM Forest Skywalk & Botanical Park (Kepong)', transitTip: { EN: 'MRT Putrajaya Line (Metro Prima) + Feeder Bus T113', BM: 'MRT Laluan Putrajaya (Metro Prima) + Bas Pengantara T113' }, duration: '2 hrs' },
+        { name: 'Sultan Salahuddin Abdul Aziz Shah Mosque (Blue Mosque)', transitTip: { EN: 'Rapid KL 750 / Smart Selangor SA01 to Shah Alam', BM: 'Rapid KL 750 / Bas Smart Selangor SA01 ke Shah Alam' }, duration: '75 min' },
+        { name: 'Royal Town of Klang Heritage Walk & Little India', transitTip: { EN: 'KTM Komuter Port Klang Line straight to KTM Klang', BM: 'KTM Komuter Laluan Pelabuhan Klang terus ke KTM Klang' }, duration: '2 hrs' },
+      ],
+    },
+    {
+      id: 'trail-melaka-heritage-river',
+      state: 'Melaka',
+      badge: { EN: 'Melaka · 5 Stops', BM: 'Melaka · 5 Hentian' },
+      title: { EN: 'Melaka 500-Year UNESCO River & Sunset Walk', BM: 'Jejak Warisan 500 Tahun Sungai & Senja Melaka' },
+      summary: {
+        EN: 'Explore Dutch Square, Portuguese A Famosa, Peranakan mansions on Heeren Street, and finish with an illuminated Melaka River Cruise & Straits Mosque sunset.',
+        BM: 'Terokai Dataran Belanda, Kota A Famosa, rumah Peranakan Jalan Heeren dan akhiri dengan Pelayaran Sungai Melaka serta senja Masjid Selat.',
+      },
+      durationLabel: '~5.5 hrs',
+      ecoPoints: 60,
+      image: 'assets/mytravel/melaka.png',
+      transitPassHint: { EN: 'Panorama Melaka Bus 17 from Melaka Sentral + Level Heritage Walk', BM: 'Bas Panorama Melaka 17 dari Melaka Sentral + Laluan Jalan Kaki Rata' },
+      stops: [
+        { name: 'Christ Church & The Stadthuys Ethnography Museum', transitTip: { EN: 'Panorama Melaka Bus 17 direct to Red Square', BM: 'Bas Panorama Melaka 17 terus ke Dataran Merah' }, duration: '45 min' },
+        { name: "A Famosa Fortress & St. Paul's Hill", transitTip: { EN: '4 min walk uphill behind Stadthuys', BM: '4 minit berjalan kaki di belakang Stadthuys' }, duration: '50 min' },
+        { name: 'Baba & Nyonya Heritage Museum', transitTip: { EN: 'Cross Tan Kim Seng Bridge into Heeren Street', BM: 'Seberangi Jambatan Tan Kim Seng ke Jalan Heeren' }, duration: '60 min' },
+        { name: 'Melaka River Cruise & Mural Boardwalk', transitTip: { EN: 'Board 45-min riverboat at Muara Jetty', BM: 'Naiki bot 45 minit di Jeti Muara' }, duration: '60 min' },
+        { name: 'Melaka Straits Mosque (Masjid Selat Melaka)', transitTip: { EN: 'Short shuttle ride to Pulau Melaka for 18:30 sunset', BM: 'Perjalanan singkat ke Pulau Melaka untuk senja 18:30' }, duration: '60 min' },
+      ],
+    },
+    {
+      id: 'trail-kl-heritage-skyline',
+      state: 'Kuala Lumpur',
+      badge: { EN: 'Kuala Lumpur · 5 Stops', BM: 'Kuala Lumpur · 5 Hentian' },
+      title: { EN: 'Kuala Lumpur Heritage & Skyscraper Rail Loop', BM: 'Jejak Rel Warisan & Pencakar Langit Kuala Lumpur' },
+      summary: {
+        EN: 'Connect Merdeka Square, Chinatown’s Kwai Chai Hong, Islamic Arts Museum, Petronas Twin Towers, and Saloma Link entirely by LRT & MRT.',
+        BM: 'Hubungkan Dataran Merdeka, Kwai Chai Hong, Muzium Kesenian Islam, Menara Berkembar Petronas dan Pintasan Saloma sepenuhnya dengan LRT & MRT.',
+      },
+      durationLabel: '~6 hrs',
+      ecoPoints: 80,
+      image: 'assets/home_1.png',
+      transitPassHint: { EN: 'Rapid KL MyCity 1-Day Unlimited Pass (LRT, MRT & Monorail)', BM: 'Pas MyCity 1 Hari Rapid KL (LRT, MRT & Monorel)' },
+      stops: [
+        { name: 'Dataran Merdeka & Sultan Abdul Samad Building', transitTip: { EN: 'LRT Masjid Jamek (5 min walk across River of Life)', BM: 'LRT Masjid Jamek (5 minit berjalan melintasi River of Life)' }, duration: '45 min' },
+        { name: 'Kwai Chai Hong & Petaling Street Heritage Lanes', transitTip: { EN: 'LRT/MRT Pasar Seni (4 min walk to Lorong Panggung)', BM: 'LRT/MRT Pasar Seni (4 minit berjalan ke Lorong Panggung)' }, duration: '50 min' },
+        { name: 'Islamic Arts Museum Malaysia & National Mosque', transitTip: { EN: 'MRT Muzium Negara / KTM Kuala Lumpur (7 min walk)', BM: 'MRT Muzium Negara / KTM Kuala Lumpur (7 minit berjalan)' }, duration: '75 min' },
+        { name: 'Petronas Twin Towers & KLCC Park', transitTip: { EN: 'LRT Kelana Jaya Line direct to LRT KLCC', BM: 'LRT Laluan Kelana Jaya terus ke LRT KLCC' }, duration: '90 min' },
+        { name: 'Kampung Baru Heritage Village & Saloma Link', transitTip: { EN: '10 min walk across illuminated Saloma Link from KLCC', BM: '10 minit berjalan merentasi Pintasan Saloma dari KLCC' }, duration: '60 min' },
+      ],
+    },
+    {
+      id: 'trail-perak-ets-limestone',
+      state: 'Perak',
+      badge: { EN: 'Perak · 4 Stops', BM: 'Perak · 4 Hentian' },
+      title: { EN: 'Perak ETS Heritage, Limestone Caves & Royal Town', BM: 'Jejak ETS Warisan Ipoh, Gua Batu Kapur & Bandar Diraja' },
+      summary: {
+        EN: 'Board KTM ETS from KL Sentral to Ipoh Old Town’s white coffee lanes, Kek Lok Tong zen cavern, and golden-domed Ubudiah Mosque in Kuala Kangsar.',
+        BM: 'Naiki KTM ETS dari KL Sentral ke Bandar Lama Ipoh, gua zen Kek Lok Tong dan Masjid Ubudiah berkubah emas di Kuala Kangsar.',
+      },
+      durationLabel: '~8 hrs',
+      ecoPoints: 90,
+      image: 'assets/mytravel/raban-lake.png',
+      transitPassHint: { EN: 'KTM ETS Northern Line (Ipoh & Kuala Kangsar) + Bas.My Ipoh', BM: 'KTM ETS Laluan Utara (Ipoh & Kuala Kangsar) + Bas.My Ipoh' },
+      stops: [
+        { name: 'Ipoh Old Town & Concubine Lane (Lorong Panglima)', transitTip: { EN: '5 min walk straight out of KTM ETS Ipoh Station', BM: '5 minit berjalan terus dari Stesen KTM ETS Ipoh' }, duration: '90 min' },
+        { name: 'Kek Lok Tong Cave Temple & Zen Gardens', transitTip: { EN: 'Bas.My Ipoh A31 to Gunung Rapat limestone cliffs', BM: 'Bas.My Ipoh A31 ke bukit batu kapur Gunung Rapat' }, duration: '75 min' },
+        { name: "Kellie's Castle (Batu Gajah)", transitTip: { EN: 'KTM ETS 1 stop to Batu Gajah + 10 min shuttle', BM: 'KTM ETS 1 hentian ke Batu Gajah + 10 minit ulang-alik' }, duration: '75 min' },
+        { name: 'Ubudiah Royal Mosque & Istana Kenangan (Kuala Kangsar)', transitTip: { EN: 'KTM ETS Northern Line to Kuala Kangsar Royal Town', BM: 'KTM ETS Laluan Utara ke Bandar Diraja Kuala Kangsar' }, duration: '90 min' },
+      ],
+    },
+    {
+      id: 'trail-sabah-borneo-eco',
+      state: 'Sabah',
+      badge: { EN: 'Sabah · 3 Stops', BM: 'Sabah · 3 Hentian' },
+      title: { EN: 'Kota Kinabalu Marine, Cultural Village & Sunset Trail', BM: 'Jejak Marin, Kampung Budaya & Senja Kota Kinabalu' },
+      summary: {
+        EN: 'Snorkel Manukan coral reefs from Jesselton Point, experience five indigenous Borneo cultures at Mari Mari, and catch Tanjung Aru’s legendary sunset.',
+        BM: 'Snorkeling terumbu Manukan dari Jesselton Point, hayati lima budaya Borneo di Mari Mari dan saksikan senja legenda Tanjung Aru.',
+      },
+      durationLabel: '~7 hrs',
+      ecoPoints: 70,
+      image: 'assets/Mount_kinabalu.png',
+      transitPassHint: { EN: 'Jesselton Point Marine Ferry + KK City Bus 16A & Eco-Shuttle', BM: 'Feri Marin Jesselton Point + Bas Bandar KK 16A' },
+      stops: [
+        { name: 'Tunku Abdul Rahman Marine Park (Manukan & Sapi Islands)', transitTip: { EN: '15-min boat hop from Jesselton Point Waterfront', BM: '15 minit menaiki bot dari Jeti Jesselton Point' }, duration: '3 hrs' },
+        { name: 'Mari Mari Cultural Village (Inanam)', transitTip: { EN: 'Scheduled cultural eco-shuttle from KK city centre', BM: 'Bas ulang-alik budaya dari pusat bandar KK' }, duration: '2.5 hrs' },
+        { name: 'Tanjung Aru Beach & Sunset Promenade', transitTip: { EN: 'City Bus 16A to Tanjung Aru before 17:45 sunset', BM: 'Bas Bandar 16A ke Tanjung Aru sebelum senja 17:45' }, duration: '90 min' },
+      ],
+    },
+  ];
+
+  readonly wiraGreetings: LocalizedText[] = [
+    { EN: 'Jom explore all 13 states & 3 federal territories!', BM: 'Jom terokai semua 13 negeri & 3 wilayah persekutuan!' },
+    { EN: 'Tap any landmark to read or listen to its heritage story.', BM: 'Ketik mana-mana mercu tanda untuk baca atau dengar kisahnya.' },
+    { EN: 'Ride LRT, MRT or ETS to earn +20 Eco-Points!', BM: 'Naiki LRT, MRT atau ETS untuk raih +20 Mata Eko!' },
+  ];
 
   readonly nicheExperiences: NicheExperienceCard[] = [
     {
@@ -307,6 +562,7 @@ export class Tab1Page implements OnDestroy {
     this.language = this.accessibilityPreferencesService.getPreferences().language;
     this.heroDestinations = this.tourismDataService.getHeroDestinations();
     this.allDestinations = this.tourismDataService.getAllDestinations();
+    this.tourismNews = this.tourismDataService.getNews();
     this.refreshState();
     this.authSubscription.add(
       this.authService.currentUser$?.pipe(skip(1)).subscribe(() => this.refreshState()),
@@ -323,6 +579,22 @@ export class Tab1Page implements OnDestroy {
     this.authSubscription.add(
       this.tourismDataService.events$?.pipe(skip(1)).subscribe(() => this.refreshState()),
     );
+    this.authSubscription.add(
+      this.tourismDataService.news$?.pipe(skip(1)).subscribe((items) => {
+        this.tourismNews = items;
+      }),
+    );
+    this.authSubscription.add(
+      this.route.queryParamMap?.subscribe((params) => {
+        if (params.get('sheet') === 'news') {
+          this.openNewsSheet();
+        }
+        const targetState = params.get('state');
+        if (targetState) {
+          this.openExploreForState(targetState);
+        }
+      }),
+    );
     this.startHeroCarousel();
   }
 
@@ -338,6 +610,7 @@ export class Tab1Page implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopStoryAudio();
     this.stopHeroCarousel();
     this.authSubscription.unsubscribe();
     this.uiTimeouts.clearAll();
@@ -350,12 +623,193 @@ export class Tab1Page implements OnDestroy {
   get filteredDestinations(): TourismDestination[] {
     const query = this.exploreSearchQuery.trim().toLowerCase();
     return this.allDestinations
+      .filter((d) => this.exploreStateFilter === 'All' || d.state.toLowerCase() === this.exploreStateFilter.toLowerCase())
       .filter((d) => this.exploreCategory === 'all' || d.category === this.exploreCategory)
       .filter((d) => {
         if (!query) return true;
-        const haystack = [d.name, d.state, d.nearestHub, d.description.EN, d.description.BM].join(' ').toLowerCase();
+        const haystack = [
+          d.name,
+          d.state,
+          d.nearestHub,
+          d.description.EN,
+          d.description.BM,
+          d.backgroundStory?.EN ?? '',
+          d.backgroundStory?.BM ?? '',
+        ].join(' ').toLowerCase();
         return haystack.includes(query);
       });
+  }
+
+  get spotlightDestinations(): TourismDestination[] {
+    const pool = this.spotlightState === 'All'
+      ? this.allDestinations
+      : this.allDestinations.filter((d) => d.state.toLowerCase() === this.spotlightState.toLowerCase());
+    const prioritized = [...pool].sort((a, b) => {
+      const scoreA = (a.backgroundStory ? 4 : 0) + (a.curatedVM2026 ? 2 : 0) + (a.image.startsWith('https://') ? 1 : 0);
+      const scoreB = (b.backgroundStory ? 4 : 0) + (b.curatedVM2026 ? 2 : 0) + (b.image.startsWith('https://') ? 1 : 0);
+      return scoreB - scoreA;
+    });
+    return prioritized.slice(0, 6);
+  }
+
+  get upcomingPreviewEvents(): HomeEvent[] {
+    return this.events.slice(0, 4);
+  }
+
+  get filteredNews(): TourismNewsItem[] {
+    const query = this.newsSearchQuery.trim().toLowerCase();
+    return this.tourismNews
+      .filter((item) => this.newsFilterTab === 'all' || item.category === this.newsFilterTab)
+      .filter((item) => this.newsMonthFilter === 'all' || item.month === this.newsMonthFilter)
+      .filter((item) => {
+        if (!query) return true;
+        const haystack = [
+          item.title.EN,
+          item.title.BM,
+          item.excerpt.EN,
+          item.excerpt.BM,
+          item.datelineCity,
+          item.relatedState ?? '',
+        ].join(' ').toLowerCase();
+        return haystack.includes(query);
+      });
+  }
+
+  get wiraSpeechText(): string {
+    return this.t(this.wiraGreetings[this.wiraSpeechIndex % this.wiraGreetings.length]);
+  }
+
+  stateCount(state: string): number {
+    if (state === 'All') {
+      return this.allDestinations.length;
+    }
+    return this.allDestinations.filter((d) => d.state.toLowerCase() === state.toLowerCase()).length;
+  }
+
+  selectSpotlightState(state: string): void {
+    this.spotlightState = state;
+  }
+
+  openExploreForState(state: string): void {
+    this.exploreStateFilter = state;
+    this.exploreCategory = 'all';
+    this.exploreSearchQuery = '';
+    this.selectedDestination = null;
+    this.openSheet('explore');
+  }
+
+  openEventFromHome(event: HomeEvent): void {
+    this.selectedEvent = event;
+    this.openSheet('events');
+  }
+
+  openNewsSheet(article?: TourismNewsItem): void {
+    this.newsFilterTab = 'all';
+    this.newsMonthFilter = 'all';
+    this.newsSearchQuery = '';
+    this.selectedNews = article ?? null;
+    this.openSheet('news');
+  }
+
+  openTrailSheet(trail: CuratedRailTrail): void {
+    this.selectedTrail = trail;
+    this.openSheet('trail');
+  }
+
+  openTrailStop(stopName: string): void {
+    const match = this.allDestinations.find((d) => d.name.toLowerCase() === stopName.toLowerCase());
+    if (match) {
+      this.selectedTrail = null;
+      this.openDestinationDetail(match);
+      return;
+    }
+    this.planRouteToDestination(stopName);
+  }
+
+  openNewsArticle(article: TourismNewsItem): void {
+    this.selectedNews = article;
+  }
+
+  backToNewsList(): void {
+    this.selectedNews = null;
+  }
+
+  clearNewsFilters(): void {
+    this.newsFilterTab = 'all';
+    this.newsMonthFilter = 'all';
+    this.newsSearchQuery = '';
+  }
+
+  toggleStoryAudio(destination: TourismDestination): void {
+    if (this.isSpeakingStory) {
+      this.stopStoryAudio();
+      return;
+    }
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      this.notify(this.t(this.copy.audioUnavailableToast));
+      return;
+    }
+    const text = destination.backgroundStory
+      ? `${destination.name}. ${this.t(destination.backgroundStory)}`
+      : `${destination.name}. ${this.t(destination.description)}`;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = this.language === 'BM' ? 'ms-MY' : 'en-MY';
+      utterance.rate = 0.98;
+      utterance.onend = () => {
+        this.isSpeakingStory = false;
+      };
+      utterance.onerror = () => {
+        this.isSpeakingStory = false;
+      };
+      this.isSpeakingStory = true;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      this.isSpeakingStory = false;
+      this.notify(this.t(this.copy.audioUnavailableToast));
+    }
+  }
+
+  stopStoryAudio(): void {
+    this.isSpeakingStory = false;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore browser speech cleanup errors
+      }
+    }
+  }
+
+  newsParagraphs(article: TourismNewsItem): string[] {
+    return this.t(article.body).split(/\n\n+/).filter(Boolean);
+  }
+
+  shareNews(article: TourismNewsItem): void {
+    const title = this.t(article.title);
+    const text = `${title} (${article.datelineCity}) — Tourism Malaysia`;
+    this.shareText(title, text, article.officialUrl);
+  }
+
+  formatNewsDate(rawDate: string): string {
+    const locale = this.language === 'BM' ? 'ms-MY' : 'en-MY';
+    return this.formatFullEventDate(rawDate, locale);
+  }
+
+  triggerWiraGreeting(): void {
+    this.wiraBurstActive = false;
+    this.wiraSpeechIndex = (this.wiraSpeechIndex + 1) % this.wiraGreetings.length;
+    this.wiraSpeechVisible = true;
+    this.uiTimeouts.schedule('wira-burst-start', () => {
+      this.wiraBurstActive = true;
+    }, 10);
+    this.uiTimeouts.schedule('wira-burst-end', () => {
+      this.wiraBurstActive = false;
+    }, 950);
+    this.uiTimeouts.schedule('wira-speech-hide', () => {
+      this.wiraSpeechVisible = false;
+    }, 4200);
   }
 
   get filteredEvents(): HomeEvent[] {
@@ -405,16 +859,89 @@ export class Tab1Page implements OnDestroy {
 
   openDestinationDetail(destination: TourismDestination): void {
     this.selectedDestination = destination;
+    this.gallerySlideIndex = 0;
+    this.galleryStatusAnnouncement = '';
     if (this.activeSheet !== 'explore') {
       this.openSheet('explore');
     }
   }
 
   backToDestinationsList(): void {
+    this.stopStoryAudio();
     this.selectedDestination = null;
+    this.gallerySlideIndex = 0;
+    this.galleryStatusAnnouncement = '';
+  }
+
+  getDestinationGallery(destination: TourismDestination): string[] {
+    if (destination.galleryImages && destination.galleryImages.length > 1) {
+      return destination.galleryImages;
+    }
+    return [destination.image];
+  }
+
+  gallerySlideLabel(index: number, total: number): string {
+    return this.t(this.copy.galleryPhotoOf)
+      .replace('{n}', String(index + 1))
+      .replace('{total}', String(total));
+  }
+
+  stepDestinationGallery(track: HTMLElement, delta: number, total: number): void {
+    if (total <= 1) return;
+    const nextIndex = (this.gallerySlideIndex + delta + total) % total;
+    this.scrollDestinationGalleryTo(track, nextIndex, total);
+  }
+
+  scrollDestinationGalleryTo(track: HTMLElement, index: number, total: number): void {
+    const safeIndex = Math.max(0, Math.min(index, total - 1));
+    this.gallerySlideIndex = safeIndex;
+    this.galleryStatusAnnouncement = this.gallerySlideLabel(safeIndex, total);
+    const slide = track.children.item(safeIndex) as HTMLElement | null;
+    if (!slide) return;
+    const prefersReduced = typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    track.scrollTo({
+      left: slide.offsetLeft - track.offsetLeft,
+      behavior: prefersReduced ? 'auto' : 'smooth',
+    });
+  }
+
+  onDestinationGalleryScroll(track: HTMLElement, total: number): void {
+    if (total <= 1 || this.galleryScrollRaf) return;
+    this.galleryScrollRaf = requestAnimationFrame(() => {
+      this.galleryScrollRaf = 0;
+      const width = track.clientWidth || 1;
+      const nearest = Math.round(track.scrollLeft / width);
+      const clamped = Math.max(0, Math.min(nearest, total - 1));
+      if (clamped !== this.gallerySlideIndex) {
+        this.gallerySlideIndex = clamped;
+        this.galleryStatusAnnouncement = this.gallerySlideLabel(clamped, total);
+      }
+    });
+  }
+
+  isStateStampCollected(stateName: string): boolean {
+    return Boolean(this.passportService.getStampByState(stateName)?.active);
+  }
+
+  hasStateStampFor(stateName: string): boolean {
+    return Boolean(this.passportService.getStampByState(stateName));
+  }
+
+  async collectDestinationStateStamp(destination: TourismDestination): Promise<void> {
+    if (!this.isAuthenticated) {
+      this.notify(this.t(this.copy.passportSignInPrompt));
+      return;
+    }
+    const unlocked = await this.passportService.unlockStampForState(destination.state);
+    if (unlocked) {
+      this.refreshState();
+      this.notify(this.t(this.copy.passportUnlockedToast).replace('{state}', unlocked.name));
+    }
   }
 
   clearExploreFilters(): void {
+    this.exploreStateFilter = 'All';
     this.exploreCategory = 'all';
     this.exploreSearchQuery = '';
   }
@@ -552,6 +1079,25 @@ export class Tab1Page implements OnDestroy {
     return text ? text[this.language] : '';
   }
 
+  formatCompactEventDate(label: string): string {
+    const clean = (label || '').trim().toUpperCase();
+    if (!clean) {
+      return 'VM2026';
+    }
+    // Same-month range: "15 JULY 2026 - 30 JULY 2026" -> "15–30 JUL"
+    const sameMonthRange = clean.match(/^(\d{1,2})\s+([A-Z]{3})[A-Z]*\s*(?:\d{4})?\s*[-–]\s*(\d{1,2})\s+([A-Z]{3})[A-Z]*/);
+    if (sameMonthRange) {
+      const [, d1, m1, d2, m2] = sameMonthRange;
+      return m1 === m2 ? `${d1}–${d2} ${m1}` : `${d1} ${m1}–${d2} ${m2}`;
+    }
+    // Single date with year: "16 SEPTEMBER 2026" -> "16 SEP"
+    const singleDate = clean.match(/^(\d{1,2})\s+([A-Z]{3})[A-Z]*/);
+    if (singleDate) {
+      return `${singleDate[1]} ${singleDate[2]}`;
+    }
+    return clean.length > 10 ? `${clean.slice(0, 9)}…` : clean;
+  }
+
   updateLanguage(language: AppLanguage): void {
     this.language = this.accessibilityPreferencesService.setLanguage(language).language;
     this.loadHomeEvents();
@@ -626,6 +1172,7 @@ export class Tab1Page implements OnDestroy {
   }
 
   openExploreSheet(): void {
+    this.exploreStateFilter = 'All';
     this.exploreCategory = 'all';
     this.exploreSearchQuery = '';
     this.selectedDestination = null;
@@ -679,9 +1226,12 @@ export class Tab1Page implements OnDestroy {
       return;
     }
 
+    this.stopStoryAudio();
     this.activeSheet = null;
     this.selectedEvent = null;
     this.selectedDestination = null;
+    this.selectedNews = null;
+    this.selectedTrail = null;
     this.verificationAnswer = null;
     this.verificationNote = '';
     this.restoreFocus();
@@ -737,6 +1287,15 @@ export class Tab1Page implements OnDestroy {
 
     if (!completedJourney) {
       return;
+    }
+
+    if (this.isAuthenticated) {
+      void this.passportService.unlockStampForState(completedJourney.to).then((unlocked) => {
+        if (unlocked) {
+          this.refreshState();
+          this.notify(this.t(this.copy.passportUnlockedToast).replace('{state}', unlocked.name));
+        }
+      });
     }
 
     this.refreshState();
@@ -962,7 +1521,7 @@ export class Tab1Page implements OnDestroy {
     return this.singleLineText(text).replace(/[.!?]+$/, '');
   }
 
-  private openSheet(sheet: 'verification' | 'events' | 'explore' | 'journey'): void {
+  private openSheet(sheet: 'verification' | 'events' | 'explore' | 'journey' | 'news' | 'trail'): void {
     this.previousFocusedElement = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
@@ -974,7 +1533,11 @@ export class Tab1Page implements OnDestroy {
           ? this.eventsSheetRef?.nativeElement
           : sheet === 'explore'
             ? this.exploreSheetRef?.nativeElement
-            : this.journeySheetRef?.nativeElement;
+            : sheet === 'news'
+              ? this.newsSheetRef?.nativeElement
+              : sheet === 'trail'
+                ? this.trailSheetRef?.nativeElement
+                : this.journeySheetRef?.nativeElement;
       target?.focus();
     }, 0);
   }

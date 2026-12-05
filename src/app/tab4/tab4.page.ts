@@ -13,6 +13,7 @@ import {
 import { AppStateService, PointTransaction } from '../services/app-state.service';
 import { AuthService, UserProfile } from '../services/auth.service';
 import { PassportService, ProfileStamp } from '../services/passport.service';
+import { TourismDataService } from '../services/tourism-data.service';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
 import {
   buildChallengeProgress,
@@ -79,7 +80,7 @@ const PROFILE_COPY = {
   menuHelp: { EN: 'Help', BM: 'Bantuan' },
   menuHelpCopy: { EN: 'FAQs, contact us & guides', BM: 'Soalan lazim, hubungi kami & panduan' },
   menuAdmin: { EN: 'Admin dashboard', BM: 'Papan pemuka pentadbir' },
-  menuAdminCopy: { EN: 'Location verification & community moderation', BM: 'Pengesahan lokasi & moderasi komuniti' },
+  menuAdminCopy: { EN: 'Locations, News CMS, heritage stories & moderation', BM: 'Lokasi, CMS Berita, kisah warisan & moderasi' },
   menuSignIn: { EN: 'Sign in', BM: 'Log masuk' },
   menuSignInCopy: { EN: 'Sync your Digital Passport & Eco-Points across devices', BM: 'Segerakkan Pasport Digital & Mata Eko merentas peranti' },
   menuSignOut: { EN: 'Sign out', BM: 'Log keluar' },
@@ -372,6 +373,7 @@ export class Tab4Page implements OnDestroy {
   private readonly appStateService = inject(AppStateService);
   private readonly authService = inject(AuthService);
   private readonly passportService = inject(PassportService);
+  private readonly tourismDataService = inject(TourismDataService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly routeSubscription = new Subscription();
@@ -425,6 +427,7 @@ export class Tab4Page implements OnDestroy {
   language: AppLanguage = 'EN';
   selectedAppLanguage: AppLanguage = 'EN';
   toast = '';
+  manjaBurstActive = false;
   textSize: TextSize = 'Standard';
   transactionFilter: TransactionFilter = 'All';
   passportFilter: PassportFilter = 'All';
@@ -784,6 +787,21 @@ export class Tab4Page implements OnDestroy {
     void this.router.navigate(['/login']);
   }
 
+  triggerManjaCheer(): void {
+    this.manjaBurstActive = false;
+    this.uiTimeouts.schedule('manja-burst-start', () => {
+      this.manjaBurstActive = true;
+    }, 10);
+    this.uiTimeouts.schedule('manja-burst-end', () => {
+      this.manjaBurstActive = false;
+    }, 950);
+    this.showToast(
+      this.language === 'BM'
+        ? 'Manja: Kumpul cop Pulau Pinang, Selangor & Melaka untuk ganjaran VM2026!'
+        : 'Manja: Collect Penang, Selangor & Melaka stamps to unlock VM2026 rewards!',
+    );
+  }
+
   onProfileCardKeydown(event: KeyboardEvent): void {
     if (this.isAuthenticated) {
       return;
@@ -821,6 +839,17 @@ export class Tab4Page implements OnDestroy {
         : `Congratulations! ${this.selectedStamp.name} stamp unlocked (+50 Eco-Points)!`;
       this.showToast(msg);
     }
+  }
+
+  stateDestinationCount(stateName: string): number {
+    const normalized = stateName.trim().toLowerCase();
+    return this.tourismDataService
+      .getAllDestinations()
+      .filter((dest) => dest.state.trim().toLowerCase() === normalized).length;
+  }
+
+  explorePassportState(stamp: ProfileStamp): void {
+    void this.router.navigate(['/tabs/tab1'], { queryParams: { state: stamp.name } });
   }
 
   isRewardRedeemed(rewardId: string): boolean {

@@ -31,7 +31,21 @@
           </button>
         </div>
 
-        <img class="hero-wira mt-mascot-wave" src="assets/mytravel/wira-wave.png" [alt]="t(copy.wiraMascotAlt)">
+        <div class="hero-wira-stage" [class.burst]="wiraBurstActive">
+          <div class="wira-speech-bubble" *ngIf="wiraSpeechVisible" role="status" aria-live="polite">
+            {{ wiraSpeechText }}
+          </div>
+          <span class="wira-sparkle wira-sparkle-1" aria-hidden="true">✦</span>
+          <span class="wira-sparkle wira-sparkle-2" aria-hidden="true">✦</span>
+          <button
+            type="button"
+            class="hero-wira-btn"
+            [attr.aria-label]="t(copy.wiraMascotAlt)"
+            (click)="triggerWiraGreeting()"
+          >
+            <img class="hero-wira mt-mascot-wave" [class.mt-mascot-burst]="wiraBurstActive" src="assets/mytravel/wira-wave.png" [alt]="t(copy.wiraMascotAlt)">
+          </button>
+        </div>
         <button
           class="destination-pill"
           type="button"
@@ -152,6 +166,96 @@
         <em class="mt-multiline">{{ weeklyMissionActionLabel }}</em>
       </button>
 
+      <!-- Featured States Spotlight: Penang, Selangor & Melaka Photo & Heritage Story Showcase -->
+      <section class="state-spotlight-section mt-reveal">
+        <div class="niche-header">
+          <div>
+            <small class="niche-kicker">{{ t(copy.spotlightKicker) }}</small>
+            <h3>{{ t(copy.spotlightTitle) }}</h3>
+          </div>
+          <button type="button" class="niche-view-all" (click)="openExploreForState(spotlightState)">{{ t(copy.spotlightViewAll) }}</button>
+        </div>
+
+        <div class="state-filter-pills" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
+          <button
+            *ngFor="let st of spotlightStates"
+            type="button"
+            role="tab"
+            [class.active]="spotlightState === st"
+            [attr.aria-selected]="spotlightState === st"
+            (click)="selectSpotlightState(st)"
+          >
+            <span>{{ st === 'All' ? t(copy.allStatesChip) : st }}</span>
+            <em>{{ stateCount(st) }}</em>
+          </button>
+        </div>
+
+        <div class="spotlight-cards-grid">
+          <article
+            class="mt-card spotlight-poi-card"
+            *ngFor="let dest of spotlightDestinations"
+            role="button"
+            tabindex="0"
+            (click)="openDestinationDetail(dest)"
+            (keydown.enter)="openDestinationDetail(dest)"
+            (keydown.space)="$event.preventDefault(); openDestinationDetail(dest)"
+          >
+            <div class="spotlight-poi-media">
+              <img [src]="dest.image" [alt]="dest.name" loading="lazy" (error)="onDestinationImageError($event)">
+              <span class="spotlight-state-pill">{{ dest.state }}</span>
+              <span class="spotlight-story-pill" *ngIf="dest.backgroundStory">
+                <ion-icon aria-hidden="true" name="book-outline"></ion-icon>
+                {{ t(copy.storyBadge) }}
+              </span>
+            </div>
+            <div class="spotlight-poi-body">
+              <strong>{{ dest.name }}</strong>
+              <p>{{ dest.backgroundStory ? t(dest.backgroundStory) : t(dest.description) }}</p>
+              <div class="spotlight-poi-foot">
+                <span><ion-icon aria-hidden="true" name="train-outline"></ion-icon><em class="hub-label">{{ dest.nearestHub }}</em></span>
+                <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Curated Day-Trip Rail & Heritage Trails (Penang, Selangor & Melaka) -->
+      <section class="home-trails-section mt-reveal">
+        <div class="niche-header">
+          <div>
+            <small class="niche-kicker">{{ t(copy.trailsKicker) }}</small>
+            <h3>{{ t(copy.trailsTitle) }}</h3>
+          </div>
+          <button type="button" class="niche-view-all" (click)="go('/tabs/tab2')">{{ t(copy.trailsAction) }}</button>
+        </div>
+        <div class="home-trails-grid">
+          <article
+            class="mt-card home-trail-card"
+            *ngFor="let trail of curatedTrails"
+            role="button"
+            tabindex="0"
+            (click)="openTrailSheet(trail)"
+            (keydown.enter)="openTrailSheet(trail)"
+            (keydown.space)="$event.preventDefault(); openTrailSheet(trail)"
+          >
+            <div class="home-trail-media">
+              <img [src]="trail.image" [alt]="t(trail.title)" loading="lazy" (error)="onDestinationImageError($event)">
+              <span class="spotlight-state-pill">{{ t(trail.badge) }}</span>
+              <span class="trail-eco-pill">+{{ trail.ecoPoints }} {{ t(copy.ecoPoints) }}</span>
+            </div>
+            <div class="home-trail-body">
+              <strong>{{ t(trail.title) }}</strong>
+              <p>{{ t(trail.summary) }}</p>
+              <div class="spotlight-poi-foot">
+                <span><ion-icon aria-hidden="true" name="time-outline"></ion-icon> {{ trail.durationLabel }} · {{ trail.stops.length }} {{ language === 'BM' ? 'hentian' : 'stops' }}</span>
+                <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <!-- Tourism Malaysia Official Homepage Showcase: Featured Niche Experiences & Activities/Webinars -->
       <section class="niche-showcase mt-reveal">
         <div class="niche-header">
@@ -175,6 +279,33 @@
         </div>
       </section>
 
+      <!-- Upcoming Visit Malaysia 2026 Events & Festivals Visual Strip -->
+      <section class="home-events-strip mt-reveal" *ngIf="upcomingPreviewEvents.length > 0">
+        <div class="niche-header">
+          <div>
+            <small class="niche-kicker">{{ t(copy.upcomingEventsKicker) }}</small>
+            <h3>{{ t(copy.upcomingEventsTitle) }}</h3>
+          </div>
+          <button type="button" class="niche-view-all" (click)="openEventsSheet()">{{ t(copy.upcomingEventsAction) }}</button>
+        </div>
+        <div class="home-events-grid">
+          <button
+            type="button"
+            class="mt-card home-event-tile"
+            *ngFor="let evt of upcomingPreviewEvents"
+            (click)="openEventFromHome(evt)"
+          >
+            <span class="home-event-date">{{ formatCompactEventDate(evt.dateLabel) }}</span>
+            <div class="home-event-info">
+              <span class="event-type-chip" *ngIf="evt.categoryBadge">{{ t(evt.categoryBadge) }}</span>
+              <b>{{ t(evt.title) }}</b>
+              <small>{{ evt.venue }}, {{ evt.state }}</small>
+            </div>
+            <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
+          </button>
+        </div>
+      </section>
+
       <button class="action-card webinar-banner-card mt-reveal" type="button" (click)="openActivitiesAndWebinars()">
         <span class="action-icon webinar-icon"><ion-icon aria-hidden="true" name="videocam-outline"></ion-icon></span>
         <span>
@@ -183,6 +314,42 @@
         </span>
         <em class="mt-multiline">{{ t(copy.activitiesBannerAction) }}</em>
       </button>
+
+      <!-- Tourism Malaysia What's New: News & Media Releases Strip -->
+      <section class="home-news-section mt-reveal" *ngIf="tourismNews.length > 0">
+        <div class="niche-header">
+          <div>
+            <small class="niche-kicker">{{ t(copy.newsSectionKicker) }}</small>
+            <h3>{{ t(copy.newsSectionTitle) }}</h3>
+          </div>
+          <button type="button" class="niche-view-all" (click)="openNewsSheet()">{{ t(copy.newsSectionAction) }}</button>
+        </div>
+        <div class="home-news-grid">
+          <article
+            class="mt-card home-news-card"
+            *ngFor="let article of tourismNews.slice(0, 3)"
+            role="button"
+            tabindex="0"
+            (click)="openNewsSheet(article)"
+            (keydown.enter)="openNewsSheet(article)"
+            (keydown.space)="$event.preventDefault(); openNewsSheet(article)"
+          >
+            <div class="home-news-media">
+              <img [src]="article.image" [alt]="t(article.title)" loading="lazy" (error)="onDestinationImageError($event)">
+              <span class="news-badge-pill">{{ t(article.badge) }}</span>
+            </div>
+            <div class="home-news-body">
+              <div class="news-dateline">
+                <time>{{ formatNewsDate(article.date) }}</time>
+                <span>{{ article.datelineCity }}</span>
+              </div>
+              <strong>{{ t(article.title) }}</strong>
+              <p>{{ t(article.excerpt) }}</p>
+              <span class="news-read-more">{{ t(copy.readArticle) }}</span>
+            </div>
+          </article>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -421,12 +588,102 @@
           <span class="state-tag">{{ selectedDestination.state }}</span>
         </div>
 
-        <div class="dest-detail-hero">
-          <img [src]="selectedDestination.image" [alt]="selectedDestination.name" (error)="onDestinationImageError($event)">
-        </div>
+        <ng-container *ngIf="getDestinationGallery(selectedDestination) as gallery">
+          <section
+            class="dest-gallery-carousel"
+            role="region"
+            aria-roledescription="carousel"
+            [attr.aria-label]="selectedDestination.name + ' — ' + t(copy.galleryCarouselAria)"
+          >
+            <div class="dest-gallery-controls" *ngIf="gallery.length > 1">
+              <button
+                type="button"
+                class="dest-gallery-nav-btn"
+                [attr.aria-label]="t(copy.galleryPrevSlide)"
+                (click)="stepDestinationGallery(destGalleryTrack, -1, gallery.length)"
+              >
+                <ion-icon aria-hidden="true" name="chevron-back"></ion-icon>
+              </button>
+              <button
+                type="button"
+                class="dest-gallery-nav-btn"
+                [attr.aria-label]="t(copy.galleryNextSlide)"
+                (click)="stepDestinationGallery(destGalleryTrack, 1, gallery.length)"
+              >
+                <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
+              </button>
+            </div>
+
+            <div
+              #destGalleryTrack
+              class="dest-gallery-track"
+              tabindex="0"
+              role="group"
+              [attr.aria-label]="t(copy.galleryCarouselAria)"
+              (scroll)="onDestinationGalleryScroll(destGalleryTrack, gallery.length)"
+            >
+              <div
+                class="dest-gallery-slide"
+                *ngFor="let photo of gallery; let idx = index"
+                role="group"
+                aria-roledescription="slide"
+                [attr.aria-label]="gallerySlideLabel(idx, gallery.length)"
+              >
+                <img
+                  [src]="photo"
+                  [alt]="selectedDestination.name + ' (' + (idx + 1) + '/' + gallery.length + ')'"
+                  [attr.loading]="idx === 0 ? 'eager' : 'lazy'"
+                  (error)="onDestinationImageError($event)"
+                >
+              </div>
+            </div>
+
+            <span class="dest-gallery-counter" *ngIf="gallery.length > 1" aria-hidden="true">
+              {{ gallerySlideIndex + 1 }} / {{ gallery.length }}
+            </span>
+
+            <p class="mt-sr-only" role="status" aria-live="polite">{{ galleryStatusAnnouncement }}</p>
+
+            <nav class="dest-gallery-markers" *ngIf="gallery.length > 1" [attr.aria-label]="t(copy.galleryChoosePhoto)">
+              <button
+                *ngFor="let _ of gallery; let idx = index"
+                type="button"
+                [attr.aria-label]="gallerySlideLabel(idx, gallery.length)"
+                [attr.aria-current]="idx === gallerySlideIndex ? 'true' : null"
+                (click)="scrollDestinationGalleryTo(destGalleryTrack, idx, gallery.length)"
+              ></button>
+            </nav>
+          </section>
+        </ng-container>
 
         <h2 class="sheet-detail-title mt-multiline">{{ selectedDestination.name }}</h2>
         <p class="sheet-detail-desc">{{ t(selectedDestination.description) }}</p>
+
+        <section class="dest-story-panel" *ngIf="selectedDestination.backgroundStory">
+          <div class="dest-story-head">
+            <span>
+              <ion-icon aria-hidden="true" name="book-outline"></ion-icon>
+              <b>{{ t(copy.backgroundStoryTitle) }}</b>
+            </span>
+            <button
+              type="button"
+              class="story-audio-btn"
+              [class.speaking]="isSpeakingStory"
+              (click)="toggleStoryAudio(selectedDestination)"
+            >
+              <ion-icon aria-hidden="true" [name]="isSpeakingStory ? 'stop-circle-outline' : 'volume-high-outline'"></ion-icon>
+              <span>{{ isSpeakingStory ? t(copy.stopAudio) : t(copy.listenStory) }}</span>
+            </button>
+          </div>
+          <p>{{ t(selectedDestination.backgroundStory) }}</p>
+        </section>
+
+        <section class="sheet-detail-highlights" *ngIf="selectedDestination.highlights && selectedDestination.highlights.length > 0">
+          <b>{{ t(copy.highlightsTitle) }}</b>
+          <ul>
+            <li *ngFor="let hl of selectedDestination.highlights">{{ t(hl) }}</li>
+          </ul>
+        </section>
 
         <div class="sheet-detail-meta-grid">
           <div>
@@ -441,6 +698,14 @@
             <small><ion-icon aria-hidden="true" name="time-outline"></ion-icon> {{ t(copy.openHoursLabel) }}</small>
             <strong>{{ selectedDestination.openHours }}</strong>
           </div>
+          <div *ngIf="selectedDestination.ticketInfo">
+            <small><ion-icon aria-hidden="true" name="ticket-outline"></ion-icon> {{ t(copy.ticketInfoLabel) }}</small>
+            <strong>{{ selectedDestination.ticketInfo }}</strong>
+          </div>
+          <div *ngIf="selectedDestination.bestTimeToVisit">
+            <small><ion-icon aria-hidden="true" name="sunny-outline"></ion-icon> {{ t(copy.bestTimeLabel) }}</small>
+            <strong>{{ t(selectedDestination.bestTimeToVisit) }}</strong>
+          </div>
           <div>
             <small><ion-icon aria-hidden="true" name="accessibility-outline"></ion-icon> {{ t(copy.accessibilityLabel) }}</small>
             <strong>{{ selectedDestination.wheelchairFriendly ? t(copy.stepFreeVerified) : t(copy.standardTerrain) }}</strong>
@@ -451,6 +716,24 @@
           <button class="mt-primary" type="button" (click)="planRouteToDestination(selectedDestination.name)">
             <ion-icon aria-hidden="true" name="navigate-outline"></ion-icon>
             {{ t(copy.planTransitRoute) }}
+          </button>
+          <button
+            *ngIf="hasStateStampFor(selectedDestination.state)"
+            class="mt-secondary dest-passport-checkin-btn"
+            [class.collected]="isStateStampCollected(selectedDestination.state)"
+            type="button"
+            [disabled]="isStateStampCollected(selectedDestination.state)"
+            (click)="collectDestinationStateStamp(selectedDestination)"
+          >
+            <ion-icon aria-hidden="true" [name]="isStateStampCollected(selectedDestination.state) ? 'checkmark-circle' : 'ribbon-outline'"></ion-icon>
+            <span>
+              {{
+                (isStateStampCollected(selectedDestination.state)
+                  ? t(copy.passportCollectedBtn)
+                  : t(copy.passportCheckInBtn)
+                ).replace('{state}', selectedDestination.state)
+              }}
+            </span>
           </button>
           <div class="sheet-detail-secondary-row">
             <button class="mt-secondary" type="button" (click)="toggleSaveDestination(selectedDestination.id)">
@@ -479,6 +762,17 @@
           <input type="search" [(ngModel)]="exploreSearchQuery" [placeholder]="t(copy.exploreSearchPlaceholder)">
         </div>
 
+        <div class="explore-filters explore-state-filters" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
+          <button
+            *ngFor="let st of exploreStates"
+            type="button"
+            [class.active]="exploreStateFilter === st"
+            (click)="exploreStateFilter = st"
+          >
+            {{ st === 'All' ? t(copy.allStatesChip) : st }}
+          </button>
+        </div>
+
         <div class="explore-filters" role="tablist">
           <button type="button" [class.active]="exploreCategory === 'all'" (click)="exploreCategory = 'all'">{{ t(copy.exploreFilterAll) }}</button>
           <button type="button" [class.active]="exploreCategory === 'heritage'" (click)="exploreCategory = 'heritage'">{{ t(copy.exploreFilterHeritage) }}</button>
@@ -488,7 +782,14 @@
         </div>
 
         <div class="explore-list" *ngIf="filteredDestinations.length > 0">
-          <article class="explore-card explore-card-clickable" *ngFor="let dest of filteredDestinations" (click)="openDestinationDetail(dest)">
+          <article
+            class="explore-card explore-card-clickable"
+            *ngFor="let dest of filteredDestinations"
+            tabindex="0"
+            (click)="openDestinationDetail(dest)"
+            (keydown.enter)="openDestinationDetail(dest)"
+            (keydown.space)="$event.preventDefault(); openDestinationDetail(dest)"
+          >
             <img [src]="dest.image" [alt]="dest.name" (error)="onDestinationImageError($event)">
             <div class="explore-card-body">
               <div class="explore-card-top">
@@ -594,6 +895,178 @@
         </button>
         <button class="mt-secondary" type="button" (click)="openActiveJourneyInGoogleMaps()">
           <ion-icon name="map-outline" aria-hidden="true"></ion-icon> {{ t(copy.openInGoogleMaps) }}
+        </button>
+      </div>
+    </section>
+  </div>
+  <!-- Tourism Malaysia News & Media Sheet -->
+  <div class="sheet-backdrop" *ngIf="activeSheet === 'news'" (click)="handleSheetBackdropClick()">
+    <section
+      #newsSheet
+      class="verification-sheet news-sheet"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="selectedNews ? t(selectedNews.title) : t(copy.newsSheetTitle)"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+      (keydown)="handleSheetKeydown($event, newsSheet)"
+    >
+      <div class="sheet-handle"></div>
+      <button class="sheet-close" type="button" [attr.aria-label]="t(copy.closeNewsSheet)" (click)="closeActiveSheet()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
+
+      <!-- News Article Reader View -->
+      <ng-container *ngIf="selectedNews; else newsListView">
+        <div class="sheet-detail-nav">
+          <button type="button" class="sheet-back-pill" (click)="backToNewsList()">
+            <ion-icon aria-hidden="true" name="arrow-back"></ion-icon>
+            <span>{{ t(copy.backToNews) }}</span>
+          </button>
+          <span class="event-type-chip">{{ t(selectedNews.badge) }}</span>
+        </div>
+
+        <div class="dest-detail-hero">
+          <img [src]="selectedNews.image" [alt]="t(selectedNews.title)" (error)="onDestinationImageError($event)">
+        </div>
+
+        <div class="news-dateline reader-dateline">
+          <time>{{ formatNewsDate(selectedNews.date) }}</time>
+          <span>{{ selectedNews.datelineCity }}</span>
+        </div>
+
+        <h2 class="sheet-detail-title mt-multiline">{{ t(selectedNews.title) }}</h2>
+
+        <div class="news-article-body">
+          <p *ngFor="let para of newsParagraphs(selectedNews)">{{ para }}</p>
+        </div>
+
+        <div class="sheet-detail-actions">
+          <button
+            *ngIf="selectedNews.relatedState"
+            class="mt-primary"
+            type="button"
+            (click)="openExploreForState(selectedNews.relatedState!)"
+          >
+            <ion-icon aria-hidden="true" name="compass-outline"></ion-icon>
+            {{ t(copy.exploreStateBtn) }} {{ selectedNews.relatedState }}
+          </button>
+          <div class="sheet-detail-secondary-row">
+            <button class="mt-secondary" type="button" (click)="openOfficialPortal(selectedNews.officialUrl)">
+              <ion-icon aria-hidden="true" name="open-outline"></ion-icon>
+              {{ t(copy.readOnOfficialSite) }}
+            </button>
+            <button class="mt-secondary" type="button" (click)="shareNews(selectedNews)">
+              <ion-icon aria-hidden="true" name="share-social-outline"></ion-icon>
+              {{ t(copy.shareAction) }}
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- News & Media List View -->
+      <ng-template #newsListView>
+        <p class="sheet-kicker">{{ t(copy.newsSheetKicker) }}</p>
+        <h2>{{ t(copy.newsSheetTitle) }}</h2>
+        <div class="explore-filters events-subtabs" role="tablist">
+          <button type="button" [class.active]="newsFilterTab === 'all'" (click)="newsFilterTab = 'all'">{{ t(copy.newsTabAll) }}</button>
+          <button type="button" [class.active]="newsFilterTab === 'media'" (click)="newsFilterTab = 'media'">{{ t(copy.newsTabMedia) }}</button>
+          <button type="button" [class.active]="newsFilterTab === 'trade'" (click)="newsFilterTab = 'trade'">{{ t(copy.newsTabTrade) }}</button>
+          <button type="button" [class.active]="newsFilterTab === 'publication'" (click)="newsFilterTab = 'publication'">{{ t(copy.newsTabPublications) }}</button>
+        </div>
+        <div class="news-month-pills" role="group" [attr.aria-label]="language === 'BM' ? 'Tapis berita mengikut bulan' : 'Filter news by month'">
+          <button type="button" [class.active]="newsMonthFilter === 'all'" (click)="newsMonthFilter = 'all'">{{ t(copy.newsMonthAll) }}</button>
+          <button
+            *ngFor="let m of newsMonths"
+            type="button"
+            [class.active]="newsMonthFilter === m.value"
+            (click)="newsMonthFilter = m.value"
+          >
+            {{ m.label }}
+          </button>
+        </div>
+        <div class="sheet-search-pill">
+          <ion-icon aria-hidden="true" name="search-outline"></ion-icon>
+          <input type="search" [(ngModel)]="newsSearchQuery" [placeholder]="t(copy.newsSearchPlaceholder)">
+        </div>
+        <div class="news-sheet-list" *ngIf="filteredNews.length > 0">
+          <article
+            class="news-sheet-card"
+            *ngFor="let article of filteredNews"
+            role="button"
+            tabindex="0"
+            (click)="openNewsArticle(article)"
+            (keydown.enter)="openNewsArticle(article)"
+            (keydown.space)="$event.preventDefault(); openNewsArticle(article)"
+          >
+            <img [src]="article.image" [alt]="t(article.title)" (error)="onDestinationImageError($event)">
+            <div>
+              <div class="news-dateline">
+                <span class="event-type-chip">{{ t(article.badge) }}</span>
+                <time>{{ formatNewsDate(article.date) }}</time>
+              </div>
+              <strong>{{ t(article.title) }}</strong>
+              <p>{{ t(article.excerpt) }}</p>
+              <span class="news-read-more">{{ t(copy.readArticle) }}</span>
+            </div>
+          </article>
+        </div>
+        <section class="route-loading" *ngIf="filteredNews.length === 0">
+          <b>{{ t(copy.noSearchResultsTitle) }}</b>
+          <small>{{ t(copy.noSearchResultsCopy) }}</small>
+          <button type="button" class="mt-secondary sheet-clear-btn" (click)="clearNewsFilters()">{{ t(copy.clearFiltersAction) }}</button>
+        </section>
+      </ng-template>
+    </section>
+  </div>
+  <!-- Curated Rail Trail Itinerary Sheet -->
+  <div class="sheet-backdrop" *ngIf="activeSheet === 'trail' && selectedTrail" (click)="handleSheetBackdropClick()">
+    <section
+      #trailSheet
+      class="verification-sheet trail-sheet"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="t(selectedTrail.title)"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+      (keydown)="handleSheetKeydown($event, trailSheet)"
+    >
+      <div class="sheet-handle"></div>
+      <button class="sheet-close" type="button" [attr.aria-label]="t(copy.closeTrailSheet)" (click)="closeActiveSheet()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
+      <p class="sheet-kicker">{{ t(copy.trailSheetKicker) }}</p>
+      <h2 class="sheet-detail-title mt-multiline">{{ t(selectedTrail.title) }}</h2>
+      <p class="sheet-detail-desc">{{ t(selectedTrail.summary) }}</p>
+
+      <div class="sheet-detail-meta-grid">
+        <div>
+          <small><ion-icon aria-hidden="true" name="train-outline"></ion-icon> {{ t(copy.trailTransitPassLabel) }}</small>
+          <strong>{{ t(selectedTrail.transitPassHint) }}</strong>
+        </div>
+        <div>
+          <small><ion-icon aria-hidden="true" name="leaf-outline"></ion-icon> {{ t(copy.ecoPoints) }}</small>
+          <strong>{{ selectedTrail.durationLabel }} · +{{ selectedTrail.ecoPoints }} {{ t(copy.ecoPoints) }}</strong>
+        </div>
+      </div>
+
+      <section class="trail-stops-list">
+        <b>{{ t(copy.trailStopsTitle) }}</b>
+        <button
+          type="button"
+          class="trail-stop-row"
+          *ngFor="let stop of selectedTrail.stops; let idx = index"
+          (click)="openTrailStop(stop.name)"
+        >
+          <span class="trail-stop-num">{{ idx + 1 }}</span>
+          <div>
+            <strong>{{ stop.name }}</strong>
+            <small>{{ t(stop.transitTip) }} · {{ stop.duration }}</small>
+          </div>
+          <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
+        </button>
+      </section>
+
+      <div class="sheet-detail-actions">
+        <button class="mt-primary" type="button" (click)="planRouteToDestination(selectedTrail.stops[0].name)">
+          <ion-icon aria-hidden="true" name="navigate-outline"></ion-icon>
+          {{ t(copy.trailStartFirstStop) }}
         </button>
       </div>
     </section>

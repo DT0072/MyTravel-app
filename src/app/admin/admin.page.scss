@@ -118,7 +118,7 @@
   background: rgba(217, 48, 37, .14);
   color: var(--mt-red);
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .admin-sidebar button.active em {
@@ -186,9 +186,8 @@
 .admin-toolbar input,
 .admin-toolbar select {
   min-height: 44px;
-  height: 44px;
-  line-height: 42px;
-  padding: 0 16px;
+  line-height: 1.35;
+  padding: 10px 16px;
   border: 1px solid #cddbef;
   border-radius: var(--mt-radius-pill);
   background: #fff;
@@ -250,7 +249,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 700;
   background: #eef2f7;
   color: var(--mt-navy);
 }
@@ -422,4 +421,99 @@
     grid-template-columns: 1.35fr 1fr;
     align-items: start;
   }
+
+  .cms-split {
+    grid-template-columns: 1fr 1.25fr;
+  }
+}
+
+.cms-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cms-small-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.cms-delete-btn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--mt-radius-pill);
+  border: 1px solid rgba(200, 16, 46, 0.22);
+  background: rgba(200, 16, 46, 0.08);
+  color: var(--mt-red);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cms-scroll-list {
+  max-height: 540px;
+  overflow-y: auto;
+}
+
+.cms-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.cms-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cms-form-grid label span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--mt-muted);
+}
+
+.cms-form-grid input,
+.cms-form-grid select,
+.cms-form-grid textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #cddbef;
+  border-radius: 14px;
+  background: #f8fbff;
+  color: var(--mt-navy);
+  font-family: var(--font-sf-pro-text);
+  font-size: 13px;
+  line-height: 1.44;
+}
+
+.cms-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .cms-row-2,
+  .admin-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.cms-actions .mt-primary,
+.cms-actions .mt-secondary {
+  width: auto;
+  min-width: 140px;
 }

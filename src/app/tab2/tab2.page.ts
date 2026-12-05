@@ -17,6 +17,7 @@ import {
 } from '../services/navigation.service';
 import { AppJourney, AppStateService } from '../services/app-state.service';
 import { GtfsRealtimeService, GtfsRealtimeSnapshot } from '../services/gtfs-realtime.service';
+import { PassportService } from '../services/passport.service';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
 import { getTransportModeIconName } from '../shared/utils/transport-mode-icon';
 import { getTransportModeLabel } from '../shared/utils/transport-mode-label';
@@ -72,11 +73,11 @@ const NAVIGATION_COPY = {
   sortAccessibleNote: { EN: 'Accessibility preference is active. Pick another filter any time if you want a different route mix.', BM: 'Pilihan kebolehcapaian sedang aktif. Pilih penapis lain pada bila-bila masa jika anda mahu gabungan laluan yang berbeza.' },
   loadingTitle: { EN: 'Preparing live route suggestions...', BM: 'Menyediakan cadangan laluan semasa...' },
   loadingCopy: { EN: 'Checking the best public-transport options for this trip.', BM: 'Menyemak pilihan pengangkutan awam terbaik untuk perjalanan ini.' },
-  noRoutesTitle: { EN: 'No live routes yet', BM: 'Belum ada laluan semasa' },
-  noRoutesCopy: { EN: 'Connect Firestore route and ETA data to show transport options here.', BM: 'Sambungkan data laluan dan ETA Firestore untuk memaparkan pilihan pengangkutan di sini.' },
+  noRoutesTitle: { EN: 'No matching routes found', BM: 'Tiada laluan yang sepadan ditemui' },
+  noRoutesCopy: { EN: 'Try a nearby rail station, major hub, or well-known Malaysian landmark.', BM: 'Cuba stesen rel berdekatan, hab utama, atau mercu tanda Malaysia yang dikenali.' },
   noServiceStatuses: {
-    EN: 'Service updates will appear here when your Firestore transport-status provider is connected.',
-    BM: 'Kemas kini perkhidmatan akan dipaparkan di sini apabila penyedia status pengangkutan Firestore anda disambungkan.',
+    EN: 'Live transit service updates are currently syncing.',
+    BM: 'Kemas kini perkhidmatan transit langsung sedang disegerakkan.',
   },
   walk: { EN: 'Walk', BM: 'Jalan kaki' },
   fare: { EN: 'Fare', BM: 'Tambang' },
@@ -116,17 +117,21 @@ const NAVIGATION_COPY = {
   liveMapKicker: { EN: 'LIVE TRANSIT & TOURISM MAP', BM: 'PETA TRANSIT & PELANCONGAN LANGSUNG' },
   liveMapTitle: { EN: 'Malaysia transit explorer', BM: 'Peneroka transit Malaysia' },
   openInGoogleMaps: { EN: 'Open directions in Google Maps', BM: 'Buka arah dalam Google Maps' },
-  serviceStatusKicker: { EN: 'GTFS REALTIME & PRASARANA', BM: 'GTFS MASA NYATA & PRASARANA' },
+  serviceStatusKicker: { EN: 'LIVE TRANSIT NETWORK', BM: 'RANGKAIAN TRANSIT LANGSUNG' },
   serviceStatusTitle: { EN: 'Live transit service status', BM: 'Status perkhidmatan transit langsung' },
   routeStepsTitle: { EN: 'Step-by-step transit guide', BM: 'Panduan transit langkah demi langkah' },
   ecoImpactLabel: { EN: 'Eco impact', BM: 'Impak eko' },
   closeServiceStatus: { EN: 'Close service status', BM: 'Tutup status perkhidmatan' },
   closeInteractiveMap: { EN: 'Close interactive map', BM: 'Tutup peta interaktif' },
-  gtfsLiveFeed: { EN: 'GTFS-RT Live', BM: 'GTFS-RT Langsung' },
-  gtfsSyncing: { EN: 'Syncing live Malaysia GTFS-RT...', BM: 'Menyegerakkan GTFS-RT Malaysia...' },
+  gtfsLiveFeed: { EN: 'Live transit', BM: 'Transit langsung' },
+  gtfsSyncing: { EN: 'Syncing live transit updates...', BM: 'Menyegerakkan kemas kini transit...' },
   gtfsVehiclesActive: { EN: 'live vehicles tracked', BM: 'kenderaan langsung dijejaki' },
-  refreshLiveFeed: { EN: 'Refresh live GTFS', BM: 'Muat semula GTFS langsung' },
+  refreshLiveFeed: { EN: 'Refresh live transit', BM: 'Muat semula transit langsung' },
   activeNavKicker: { EN: 'ACTIVE NAVIGATION IN PROGRESS', BM: 'NAVIGASI AKTIF SEDANG BERJALAN' },
+  activeNavSubtitle: {
+    EN: 'Live step-by-step transit guidance for your current journey.',
+    BM: 'Panduan transit langkah demi langkah untuk perjalanan semasa anda.',
+  },
   activeNavLockNotice: {
     EN: 'Complete or exit your current navigation below before searching for another destination.',
     BM: 'Selesaikan atau tamatkan navigasi semasa anda di bawah sebelum mencari destinasi lain.',
@@ -162,6 +167,7 @@ export class Tab2Page implements OnDestroy {
   private readonly appStateService = inject(AppStateService);
   private readonly navigationService = inject(NavigationService);
   private readonly gtfsRealtime = inject(GtfsRealtimeService);
+  private readonly passportService = inject(PassportService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private routePlanSubscription?: Subscription;
@@ -198,6 +204,7 @@ export class Tab2Page implements OnDestroy {
   mapHubs = MALAYSIA_TRANSIT_LOCATIONS.slice(0, 6);
   selectedMapLocation: TransitLocationSuggestion = MALAYSIA_TRANSIT_LOCATIONS[0];
   toast = '';
+  wiraTipBurst = false;
   plannerError = '';
   preferAccessibleRoutes = false;
   managingRecentLocations = false;
@@ -223,7 +230,7 @@ export class Tab2Page implements OnDestroy {
         this.refreshLocalizedData();
       }),
     );
-    void this.gtfsRealtime.refresh();
+    queueMicrotask(() => void this.gtfsRealtime.refresh());
     this.queryParamsSubscription.add(
       this.route.queryParams.subscribe((params) => {
         const queryTo = typeof params['to'] === 'string' ? params['to'].trim() : '';
@@ -252,7 +259,12 @@ export class Tab2Page implements OnDestroy {
     this.activeJourney = this.appStateService.getSnapshot().activeJourney;
     this.applyAccessibilityPreferences(this.accessibilityPreferencesService.getPreferences(), this.view === 'results');
     this.refreshLocalizedData();
-    void this.gtfsRealtime.refresh();
+    queueMicrotask(() => void this.gtfsRealtime.refresh());
+  }
+
+  ionViewWillLeave(): void {
+    this.activeOverlaySheet = null;
+    this.selectedRoute = null;
   }
 
   refreshLiveGtfs(): void {
@@ -614,6 +626,15 @@ export class Tab2Page implements OnDestroy {
     }
     this.activeJourney = null;
     this.view = 'planner';
+    void this.passportService.unlockStampForState(completed.to).then((unlocked) => {
+      if (unlocked) {
+        this.notify(
+          this.language === 'BM'
+            ? `Perjalanan selesai! Cop Pasport Digital ${unlocked.name} dibuka (+50 Mata Eko).`
+            : `Journey completed! ${unlocked.name} Digital Passport stamp unlocked (+50 Eco-Points).`,
+        );
+      }
+    });
     this.notify(this.t(this.copy.activeNavCompletedToast));
   }
 
@@ -681,6 +702,17 @@ export class Tab2Page implements OnDestroy {
   notify(message: string): void {
     this.toast = message;
     this.uiTimeouts.schedule('toast', () => this.toast = '', 2200);
+  }
+
+  triggerWiraMapTip(): void {
+    this.wiraTipBurst = false;
+    this.uiTimeouts.schedule('wira-map-burst-start', () => {
+      this.wiraTipBurst = true;
+    }, 10);
+    this.uiTimeouts.schedule('wira-map-burst-end', () => {
+      this.wiraTipBurst = false;
+      this.openInteractiveMap();
+    }, 420);
   }
 
   private buildRoutes(): void {

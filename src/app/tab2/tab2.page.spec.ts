@@ -450,7 +450,7 @@ describe('Tab2Page', () => {
 
     component.openServiceStatus();
 
-    expect(component.toast).toBe('Service updates will appear here when your Firestore transport-status provider is connected.');
+    expect(component.toast).toBe('Live transit service updates are currently syncing.');
   });
 
   it('omits pre-search transport mode picker and displays multi-modal search hint', () => {

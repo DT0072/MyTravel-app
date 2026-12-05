@@ -63,5 +63,8 @@
     "playwright-core": "^1.65.1",
     "typescript": "~5.9.0"
   },
-  "description": "MyTravel Ionic Angular app"
+  "description": "MyTravel Ionic Angular app",
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.0"
+  }
 }

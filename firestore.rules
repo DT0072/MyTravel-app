@@ -1,0 +1,696 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (MyTravel - Visit Malaysia 2026)
+// ===============================================================
+//
+// This security rules file enforces strict schema validation, PDPA data
+// minimization, RBAC privilege-escalation protection, and size bounds across
+// all collections read or written by the MyTravel Ionic/Angular application:
+//
+// 1. Collection: users/{userId}
+//    Document ID: Firebase Auth UID
+//    Access: Owner or Admin read/create/update; Admin-only delete.
+//    Fields:
+//      - uid: string (required, == userId, <= 128 chars, immutable)
+//      - email: string | null (optional, valid email <= 254 chars)
+//      - displayName: string (required, 1..100 chars)
+//      - initials: string (required, 1..6 chars)
+//      - ecoPoints: number (required, 0..1,000,000; initial <= 500; client delta <= +500/write)
+//      - isGuest: bool (required, must be false for persisted Auth profiles)
+//      - createdAt: timestamp | string (required, ISO string <= 40 chars, immutable)
+//      - photoURL: string | null (optional, valid http/https URL <= 2048 chars)
+//      - provider: string | null (optional, <= 50 chars)
+//      - travelerType: 'malaysian' | 'foreign' | null (optional)
+//      - maskedIdNumber: string | null (optional, <= 32 chars, must contain '***' mask if non-empty)
+//        NOTE: Raw `idNumber` is EXPLICITLY FORBIDDEN for PDPA data minimization!
+//      - dobDisplay: string | null (optional, <= 32 chars)
+//      - birthState: string | null (optional, <= 64 chars)
+//      - verificationMethod: 'MyDigital ID' | 'Document Scan' | null (optional)
+//      - verificationRef: string | null (optional, <= 128 chars)
+//      - verifiedAt: timestamp | string | null (optional, <= 40 chars)
+//      - nationality: string | null (optional, <= 80 chars)
+//      - homeState: string | null (optional, <= 64 chars)
+//      - isVerified: bool (optional)
+//      - bio: string | null (optional, <= 500 chars)
+//      - role: 'user' | 'moderator' | 'admin' (optional; FORBIDDEN on client create, IMMUTABLE on client update)
+//
+// 2. Subcollection: users/{userId}/stamps/{stampId}
+//    Document ID: Malaysia state/federal territory slug (e.g., 'perlis', 'penang')
+//    Access: Owner or Admin read/create/update (parent user doc must exist); Admin-only delete.
+//    Fields:
+//      - stampId: string (required, == stampId, 1..64 chars, immutable)
+//      - name: string (required, 1..100 chars)
+//      - unlocked: bool (required)
+//      - unlockedAt: timestamp | string | null (optional, <= 40 chars)
+//      - pointsAwarded: number (required, 0..100)
+//
+// 3. Tourism Catalog Collections (Public Read / Admin-Only Write, zero PII):
+//    - pois/{poiId}, attractions/{poiId}, attdatas/{poiId}, malaysia_pois/{poiId}, tourism_destinations/{poiId}
+//    - events/{eventId}, eventdatas/{eventId}, tourism_events/{eventId}
+//    - travel_notices/{noticeId}
+//    - locations/{locationId} (Admin POI curation records with status: 'Needs Review' | 'Verified' | 'Conflict' | 'Rejected')
+//
+// 4. Community & Moderation Collections:
+//    - community_tips/{tipId}:
+//        Public read (non-PII travel tips); Authenticated create with authorUid == request.auth.uid
+//        and status locked to 'Needs Review'; Owner may edit content while 'Needs Review';
+//        Only Admin may transition status to 'Verified' or 'Rejected'.
+//    - community_posts/{postId} & community_posts/{postId}/comments/{commentId}:
+//        Public read; Authenticated create enforcing authorUid == request.auth.uid and pending review status;
+//        Only Admin may verify/reject posts.
+//    - verifications/{verificationId}:
+//        Owner or Admin read; Authenticated create enforcing authorUid == request.auth.uid and
+//        status == 'Needs Review'; Only Admin may update status to 'Verified' or 'Rejected'.
+//    - community_reports/{reportId}:
+//        Authenticated create (status == 'open'); Admin-only read/update/delete.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Auth & RBAC Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthenticated() {
+      return isSignedIn();
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('admin' in request.auth.token && request.auth.token.admin == true) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin')
+      );
+    }
+
+    // ===============================================================
+    // Generic Schema & Field Validation Helpers
+    // ===============================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) || data[field] == null || isBoundedString(data[field], minLen, maxLen);
+    }
+
+    function isValidUrl(url) {
+      return isBoundedString(url, 8, 2048) &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidEmail(email) {
+      return isBoundedString(email, 3, 254) &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidTimestampOrIso(val) {
+      return val is timestamp ||
+        (isBoundedString(val, 8, 40) && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}.*$'));
+    }
+
+    function isOptionalTimestampOrIso(data, field) {
+      return !(field in data) || data[field] == null || isValidTimestampOrIso(data[field]);
+    }
+
+    function isValidLocalizedOrString(val, maxLen) {
+      return isBoundedString(val, 1, maxLen) ||
+        (val is map &&
+         val.keys().hasOnly(['EN', 'BM', 'en', 'bm']) &&
+         (!('EN' in val) || isBoundedString(val.EN, 0, maxLen)) &&
+         (!('BM' in val) || isBoundedString(val.BM, 0, maxLen)) &&
+         (!('en' in val) || isBoundedString(val.en, 0, maxLen)) &&
+         (!('bm' in val) || isBoundedString(val.bm, 0, maxLen)));
+    }
+
+    function isValidHighlightItem(item) {
+      return isValidLocalizedOrString(item, 500);
+    }
+
+    function isValidHighlightsList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 8 &&
+        (listVal.size() < 1 || isValidHighlightItem(listVal[0])) &&
+        (listVal.size() < 2 || isValidHighlightItem(listVal[1])) &&
+        (listVal.size() < 3 || isValidHighlightItem(listVal[2])) &&
+        (listVal.size() < 4 || isValidHighlightItem(listVal[3])) &&
+        (listVal.size() < 5 || isValidHighlightItem(listVal[4])) &&
+        (listVal.size() < 6 || isValidHighlightItem(listVal[5])) &&
+        (listVal.size() < 7 || isValidHighlightItem(listVal[6])) &&
+        (listVal.size() < 8 || isValidHighlightItem(listVal[7]));
+    }
+
+    // ===============================================================
+    // Domain Validators (Invoked on BOTH create and update)
+    // ===============================================================
+
+    // 1. UserProfile Validator (PDPA-hardened: raw `idNumber` strictly prohibited)
+    function isValidUserProfile(data, userId) {
+      let allowedKeys = [
+        'uid',
+        'email',
+        'displayName',
+        'initials',
+        'ecoPoints',
+        'isGuest',
+        'createdAt',
+        'photoURL',
+        'provider',
+        'travelerType',
+        'maskedIdNumber',
+        'dobDisplay',
+        'birthState',
+        'verificationMethod',
+        'verificationRef',
+        'verifiedAt',
+        'nationality',
+        'homeState',
+        'isVerified',
+        'bio',
+        'role'
+      ];
+      let requiredKeys = ['uid', 'displayName', 'initials', 'ecoPoints', 'isGuest', 'createdAt'];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        !('idNumber' in data) &&
+        hasRequiredFields(data, requiredKeys) &&
+        isBoundedString(data.uid, 1, 128) && data.uid == userId &&
+        (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+        isBoundedString(data.displayName, 1, 100) &&
+        isBoundedString(data.initials, 1, 6) &&
+        data.ecoPoints is number && data.ecoPoints >= 0 && data.ecoPoints <= 1000000 &&
+        data.isGuest is bool && data.isGuest == false &&
+        isValidTimestampOrIso(data.createdAt) &&
+        (!('photoURL' in data) || data.photoURL == null || isValidUrl(data.photoURL)) &&
+        isOptionalNullableString(data, 'provider', 1, 50) &&
+        (!('travelerType' in data) || data.travelerType == null || data.travelerType in ['malaysian', 'foreign']) &&
+        (!('maskedIdNumber' in data) || data.maskedIdNumber == null || data.maskedIdNumber == '' ||
+          (isBoundedString(data.maskedIdNumber, 6, 32) && data.maskedIdNumber.matches('.*\\*\\*\\*.*'))) &&
+        isOptionalNullableString(data, 'dobDisplay', 0, 32) &&
+        isOptionalNullableString(data, 'birthState', 0, 64) &&
+        (!('verificationMethod' in data) || data.verificationMethod == null ||
+          data.verificationMethod in ['MyDigital ID', 'Document Scan']) &&
+        isOptionalNullableString(data, 'verificationRef', 0, 128) &&
+        isOptionalTimestampOrIso(data, 'verifiedAt') &&
+        isOptionalNullableString(data, 'nationality', 0, 80) &&
+        isOptionalNullableString(data, 'homeState', 0, 64) &&
+        (!('isVerified' in data) || data.isVerified is bool) &&
+        isOptionalNullableString(data, 'bio', 0, 500) &&
+        (!('role' in data) || data.role in ['user', 'moderator', 'admin']);
+    }
+
+    function isValidEcoPointsIncrement() {
+      return request.resource.data.ecoPoints >= 0 &&
+        (request.resource.data.ecoPoints - resource.data.ecoPoints) <= 500;
+    }
+
+    // 2. Digital Passport Stamp Validator
+    function isValidPassportStamp(data, stampId) {
+      return hasOnlyAllowedFields(data, ['stampId', 'name', 'unlocked', 'unlockedAt', 'pointsAwarded']) &&
+        hasRequiredFields(data, ['stampId', 'name', 'unlocked', 'pointsAwarded']) &&
+        isBoundedString(data.stampId, 1, 64) && data.stampId == stampId &&
+        isBoundedString(data.name, 1, 100) &&
+        data.unlocked is bool &&
+        isOptionalTimestampOrIso(data, 'unlockedAt') &&
+        data.pointsAwarded is number && data.pointsAwarded >= 0 && data.pointsAwarded <= 100;
+    }
+
+    // 3. Attractions / POIs Validator
+    function isValidAttraction(data) {
+      let allowedKeys = [
+        'id', 'att_id', 'name', 'att_name', 'title', 'state', 'region', 'city_or_area',
+        'category', 'image', 'att_image', 'imageUrl', 'photoUrl', 'nearestHub', 'transitHub',
+        'transitLine', 'transit', 'lat', 'lng', 'latitude', 'longitude', 'coordinates',
+        'wheelchairFriendly', 'accessible', 'accessibility', 'featuredInHero', 'featured',
+        'tagline', 'description', 'att_desc', 'summary', 'openHours', 'operatingHours',
+        'att_openHrs', 'att_closeHrs', 'att_location', 'att_price', 'price_tier',
+        'halal_certified', 'verified_status', 'source_url', 'scraped_at', 'last_consolidated',
+        'highlights', 'backgroundStory', 'galleryImages', 'bestTimeToVisit', 'curatedVM2026',
+        'ticketInfo', 'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        (('name' in data && isBoundedString(data.name, 1, 200)) ||
+         ('att_name' in data && isBoundedString(data.att_name, 1, 200)) ||
+         ('title' in data && isBoundedString(data.title, 1, 200))) &&
+        isOptionalNullableString(data, 'id', 1, 128) &&
+        isOptionalNullableString(data, 'att_id', 1, 64) &&
+        isOptionalNullableString(data, 'state', 1, 64) &&
+        isOptionalNullableString(data, 'region', 1, 64) &&
+        isOptionalNullableString(data, 'city_or_area', 1, 120) &&
+        isOptionalNullableString(data, 'category', 1, 64) &&
+        isOptionalNullableString(data, 'image', 0, 2048) &&
+        isOptionalNullableString(data, 'att_image', 0, 2048) &&
+        isOptionalNullableString(data, 'imageUrl', 0, 2048) &&
+        isOptionalNullableString(data, 'photoUrl', 0, 2048) &&
+        isOptionalNullableString(data, 'nearestHub', 0, 160) &&
+        isOptionalNullableString(data, 'transitHub', 0, 160) &&
+        isOptionalNullableString(data, 'transitLine', 0, 200) &&
+        isOptionalNullableString(data, 'transit', 0, 200) &&
+        (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90)) &&
+        (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180)) &&
+        (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+        (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+        (!('coordinates' in data) ||
+          (data.coordinates is map &&
+           data.coordinates.keys().hasOnly(['lat', 'lng']) &&
+           data.coordinates.lat is number && data.coordinates.lat >= -90 && data.coordinates.lat <= 90 &&
+           data.coordinates.lng is number && data.coordinates.lng >= -180 && data.coordinates.lng <= 180)) &&
+        (!('wheelchairFriendly' in data) || data.wheelchairFriendly is bool) &&
+        (!('accessible' in data) || data.accessible is bool) &&
+        (!('accessibility' in data) ||
+          (data.accessibility is map &&
+           data.accessibility.keys().hasOnly(['wheelchair_accessible', 'hearing_accessible']) &&
+           (!('wheelchair_accessible' in data.accessibility) || data.accessibility.wheelchair_accessible is bool) &&
+           (!('hearing_accessible' in data.accessibility) || data.accessibility.hearing_accessible is bool))) &&
+        (!('featuredInHero' in data) || data.featuredInHero is bool) &&
+        (!('featured' in data) || data.featured is bool) &&
+        (!('tagline' in data) || isValidLocalizedOrString(data.tagline, 300)) &&
+        (!('description' in data) || isValidLocalizedOrString(data.description, 3000)) &&
+        isOptionalNullableString(data, 'att_desc', 0, 3000) &&
+        isOptionalNullableString(data, 'summary', 0, 1500) &&
+        isOptionalNullableString(data, 'openHours', 0, 120) &&
+        isOptionalNullableString(data, 'operatingHours', 0, 120) &&
+        isOptionalNullableString(data, 'att_openHrs', 0, 40) &&
+        isOptionalNullableString(data, 'att_closeHrs', 0, 40) &&
+        isOptionalNullableString(data, 'att_location', 0, 300) &&
+        isOptionalNullableString(data, 'att_price', 0, 80) &&
+        isOptionalNullableString(data, 'price_tier', 0, 80) &&
+        isOptionalNullableString(data, 'halal_certified', 0, 40) &&
+        isOptionalNullableString(data, 'verified_status', 0, 40) &&
+        (!('source_url' in data) || data.source_url == null || isValidUrl(data.source_url)) &&
+        isOptionalNullableString(data, 'scraped_at', 0, 64) &&
+        isOptionalNullableString(data, 'last_consolidated', 0, 64) &&
+        (!('highlights' in data) || isValidHighlightsList(data.highlights));
+    }
+
+    // 4. Tourism Events Validator
+    function isValidTourismEvent(data) {
+      let allowedKeys = [
+        'id', 'event_id', 'date', 'event_date', 'startDate', 'venue', 'event_location',
+        'location', 'state', 'transitHint', 'transit', 'title', 'event_name', 'name',
+        'description', 'event_desc', 'details', 'targetPath', 'destinationQuery',
+        'eventType', 'categoryBadge', 'organizer', 'officialUrl', 'event_image',
+        'event_openHrs', 'event_closeHrs', 'event_price', 'verified_status', 'highlights'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        (('title' in data && isValidLocalizedOrString(data.title, 250)) ||
+         ('event_name' in data && isValidLocalizedOrString(data.event_name, 250)) ||
+         ('name' in data && isValidLocalizedOrString(data.name, 250))) &&
+        isOptionalNullableString(data, 'id', 1, 128) &&
+        isOptionalNullableString(data, 'event_id', 1, 64) &&
+        isOptionalNullableString(data, 'date', 1, 40) &&
+        isOptionalNullableString(data, 'event_date', 1, 40) &&
+        isOptionalNullableString(data, 'startDate', 1, 40) &&
+        isOptionalNullableString(data, 'venue', 1, 250) &&
+        isOptionalNullableString(data, 'event_location', 1, 250) &&
+        isOptionalNullableString(data, 'location', 1, 250) &&
+        isOptionalNullableString(data, 'state', 1, 64) &&
+        isOptionalNullableString(data, 'transitHint', 0, 250) &&
+        isOptionalNullableString(data, 'transit', 0, 250) &&
+        (!('description' in data) || isValidLocalizedOrString(data.description, 3000)) &&
+        isOptionalNullableString(data, 'event_desc', 0, 3000) &&
+        isOptionalNullableString(data, 'details', 0, 3000) &&
+        isOptionalNullableString(data, 'targetPath', 0, 120) &&
+        isOptionalNullableString(data, 'destinationQuery', 0, 160) &&
+        (!('eventType' in data) || data.eventType in ['event', 'webinar']) &&
+        (!('categoryBadge' in data) || isValidLocalizedOrString(data.categoryBadge, 120)) &&
+        isOptionalNullableString(data, 'organizer', 0, 160) &&
+        (!('officialUrl' in data) || data.officialUrl == null || isValidUrl(data.officialUrl)) &&
+        isOptionalNullableString(data, 'event_image', 0, 2048) &&
+        isOptionalNullableString(data, 'event_openHrs', 0, 40) &&
+        isOptionalNullableString(data, 'event_closeHrs', 0, 40) &&
+        isOptionalNullableString(data, 'event_price', 0, 80) &&
+        isOptionalNullableString(data, 'verified_status', 0, 40) &&
+        (!('highlights' in data) || isValidHighlightsList(data.highlights));
+    }
+
+    // 5. Travel Notices Validator
+    function isValidTravelNotice(data) {
+      let allowedKeys = ['id', 'level', 'color', 'title', 'place', 'description', 'time', 'category'];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, ['level', 'title', 'category']) &&
+        isOptionalNullableString(data, 'id', 1, 128) &&
+        data.level in ['CRITICAL', 'DISRUPTION', 'ADVISORY'] &&
+        isOptionalNullableString(data, 'color', 0, 32) &&
+        isValidLocalizedOrString(data.title, 250) &&
+        (!('place' in data) || isValidLocalizedOrString(data.place, 500)) &&
+        (!('description' in data) || isValidLocalizedOrString(data.description, 1000)) &&
+        isOptionalNullableString(data, 'time', 0, 64) &&
+        data.category in ['Transit', 'Destinations', 'Weather'];
+    }
+
+    // 6. Admin Location Curation Record Validator
+    function isValidLocationRecord(data) {
+      let allowedKeys = [
+        'id', 'name', 'category', 'state', 'source', 'confidence',
+        'hours', 'coords', 'transitHub', 'updatedAt', 'status', 'notes'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, ['name', 'category', 'state', 'source', 'status']) &&
+        isOptionalNullableString(data, 'id', 1, 128) &&
+        isBoundedString(data.name, 1, 200) &&
+        isBoundedString(data.category, 1, 100) &&
+        isBoundedString(data.state, 1, 64) &&
+        data.source in ['AI Auto-Crawler', 'Community Scout', 'Tourism Malaysia'] &&
+        (!('confidence' in data) || (data.confidence is number && data.confidence >= 0 && data.confidence <= 100)) &&
+        isOptionalNullableString(data, 'hours', 0, 100) &&
+        isOptionalNullableString(data, 'coords', 0, 100) &&
+        isOptionalNullableString(data, 'transitHub', 0, 160) &&
+        isOptionalNullableString(data, 'updatedAt', 0, 64) &&
+        data.status in ['Needs Review', 'Verified', 'Conflict', 'Rejected'] &&
+        isOptionalNullableString(data, 'notes', 0, 2000);
+    }
+
+    // 7. Community Tip / Post Validator (Zero PII allowed in public community documents)
+    function isValidCommunitySubmissionBase(data) {
+      let allowedKeys = [
+        'localId', 'authorUid', 'author', 'initials', 'location', 'place', 'title',
+        'state', 'category', 'tip', 'copy', 'content', 'accessible', 'hearingAccessible',
+        'imageName', 'image', 'imageUrl', 'points', 'helpful', 'status', 'createdAt', 'moderatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, ['authorUid', 'state', 'category', 'status', 'createdAt']) &&
+        isBoundedString(data.authorUid, 1, 128) &&
+        isOptionalNullableString(data, 'localId', 1, 128) &&
+        isOptionalNullableString(data, 'author', 1, 100) &&
+        isOptionalNullableString(data, 'initials', 1, 6) &&
+        (('location' in data && isBoundedString(data.location, 1, 200)) ||
+         ('place' in data && isValidLocalizedOrString(data.place, 200)) ||
+         ('title' in data && isBoundedString(data.title, 1, 200))) &&
+        isBoundedString(data.state, 1, 64) &&
+        isBoundedString(data.category, 1, 64) &&
+        (('tip' in data && isBoundedString(data.tip, 10, 2000)) ||
+         ('copy' in data && isValidLocalizedOrString(data.copy, 2000)) ||
+         ('content' in data && isBoundedString(data.content, 10, 2000))) &&
+        (!('accessible' in data) || data.accessible is bool) &&
+        (!('hearingAccessible' in data) || data.hearingAccessible is bool) &&
+        isOptionalNullableString(data, 'imageName', 0, 200) &&
+        (!('image' in data) || data.image == null || isValidUrl(data.image)) &&
+        (!('imageUrl' in data) || data.imageUrl == null || isValidUrl(data.imageUrl)) &&
+        (!('points' in data) || (data.points is number && data.points >= 0 && data.points <= 100)) &&
+        (!('helpful' in data) || (data.helpful is number && data.helpful >= 0 && data.helpful <= 1000000)) &&
+        isValidTimestampOrIso(data.createdAt) &&
+        isOptionalTimestampOrIso(data, 'moderatedAt');
+    }
+
+    function isValidCommunityTip(data) {
+      return isValidCommunitySubmissionBase(data) &&
+        data.status in ['Needs Review', 'Verified', 'Rejected'];
+    }
+
+    function isValidCommunityPost(data) {
+      return isValidCommunitySubmissionBase(data) &&
+        data.status in ['Needs Review', 'In review', 'Verified', 'Rejected'];
+    }
+
+    // 8. Community Post Comment Validator
+    function isValidPostComment(data) {
+      let allowedKeys = ['uid', 'authorUid', 'author', 'initials', 'text', 'createdAt'];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, ['author', 'initials', 'text', 'createdAt']) &&
+        (('uid' in data && isBoundedString(data.uid, 1, 128)) ||
+         ('authorUid' in data && isBoundedString(data.authorUid, 1, 128))) &&
+        (!('uid' in data) || data.uid == request.auth.uid || isAdmin()) &&
+        (!('authorUid' in data) || data.authorUid == request.auth.uid || isAdmin()) &&
+        isBoundedString(data.author, 1, 100) &&
+        isBoundedString(data.initials, 1, 6) &&
+        isBoundedString(data.text, 1, 1000) &&
+        isValidTimestampOrIso(data.createdAt);
+    }
+
+    // 9. Community Verification Record Validator
+    function isValidVerification(data) {
+      let allowedKeys = [
+        'authorUid', 'taskId', 'title', 'answer', 'note',
+        'submittedBy', 'status', 'createdAt', 'moderatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, ['authorUid', 'taskId', 'title', 'answer', 'status', 'createdAt']) &&
+        isBoundedString(data.authorUid, 1, 128) &&
+        isBoundedString(data.taskId, 1, 128) &&
+        isBoundedString(data.title, 1, 250) &&
+        data.answer in ['yes', 'no'] &&
+        isOptionalNullableString(data, 'note', 0, 1000) &&
+        isOptionalNullableString(data, 'submittedBy', 1, 100) &&
+        data.status in ['Needs Review', 'Verified', 'Rejected'] &&
+        isValidTimestampOrIso(data.createdAt) &&
+        isOptionalTimestampOrIso(data, 'moderatedAt');
+    }
+
+    // 10. Community Report Validator
+    function isValidCommunityReport(data) {
+      let allowedKeys = ['authorUid', 'postId', 'place', 'reason', 'note', 'reportedAt', 'status'];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, ['postId', 'place', 'reason', 'reportedAt', 'status']) &&
+        (!('authorUid' in data) || (isBoundedString(data.authorUid, 1, 128) && (data.authorUid == request.auth.uid || isAdmin()))) &&
+        isBoundedString(data.postId, 1, 128) &&
+        isBoundedString(data.place, 1, 250) &&
+        isBoundedString(data.reason, 1, 64) &&
+        isOptionalNullableString(data, 'note', 0, 1000) &&
+        isValidTimestampOrIso(data.reportedAt) &&
+        data.status in ['open', 'resolved', 'dismissed', 'Needs Review', 'Verified', 'Rejected'];
+    }
+
+    // ===============================================================
+    // Collection Match Rules
+    // ===============================================================
+
+    // 1. User Profiles & Digital Passport Stamps
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Client cannot self-assign `role` or inflate initial `ecoPoints` > 500; raw `idNumber` is strictly blocked
+      allow create: if isValidUserProfile(request.resource.data, userId) && (
+        (isOwner(userId) && !('role' in request.resource.data) && request.resource.data.ecoPoints <= 500) ||
+        isAdmin()
+      );
+
+      // `uid` and `createdAt` are always immutable; `role` is immutable for non-admins; `ecoPoints` capped at +500/write
+      allow update: if isValidUserProfile(request.resource.data, userId) && (
+        (isOwner(userId) &&
+         areImmutableFieldsUnchanged(['uid', 'createdAt', 'role']) &&
+         isValidEcoPointsIncrement()) ||
+        (isAdmin() && areImmutableFieldsUnchanged(['uid', 'createdAt']))
+      );
+
+      allow delete: if isAdmin();
+
+      match /stamps/{stampId} {
+        allow read: if isOwner(userId) || isAdmin();
+
+        allow create: if (isOwner(userId) || isAdmin()) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidPassportStamp(request.resource.data, stampId);
+
+        allow update: if (isOwner(userId) || isAdmin()) &&
+          areImmutableFieldsUnchanged(['stampId']) &&
+          isValidPassportStamp(request.resource.data, stampId);
+
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 2. Public Read / Admin-Only Write Tourism Catalog Collections
+    match /pois/{poiId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidAttraction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /attractions/{attractionId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidAttraction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /attdatas/{attractionId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidAttraction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /malaysia_pois/{poiId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidAttraction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /tourism_destinations/{destinationId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidAttraction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidTourismEvent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /eventdatas/{eventId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidTourismEvent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /tourism_events/{eventId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidTourismEvent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /travel_notices/{noticeId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidTravelNotice(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /tourism_news/{articleId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly([
+          'id', 'category', 'date', 'month', 'datelineCity', 'title', 'excerpt',
+          'body', 'badge', 'image', 'officialUrl', 'relatedState', 'updatedAt'
+        ]) &&
+        isValidLocalizedOrString(request.resource.data.title, 300) &&
+        isValidLocalizedOrString(request.resource.data.excerpt, 1000) &&
+        isValidLocalizedOrString(request.resource.data.body, 8000);
+      allow delete: if isAdmin();
+    }
+
+    match /locations/{locationId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidLocationRecord(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 3. Authenticated Community Submissions & Moderation Workflows
+    match /community_tips/{tipId} {
+      allow read: if true;
+
+      // Users must authenticate, bind `authorUid` to `request.auth.uid`, and start at 'Needs Review'
+      allow create: if isSignedIn() &&
+        isValidCommunityTip(request.resource.data) &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.status == 'Needs Review' &&
+        (!('points' in request.resource.data) || request.resource.data.points <= 20) &&
+        (!('helpful' in request.resource.data) || request.resource.data.helpful == 0);
+
+      // Authors can edit own unmoderated tip content; only admins can transition status to 'Verified' / 'Rejected'
+      allow update: if isValidCommunityTip(request.resource.data) && (
+        (isOwner(resource.data.authorUid) &&
+         resource.data.status == 'Needs Review' &&
+         request.resource.data.status == 'Needs Review' &&
+         areImmutableFieldsUnchanged(['authorUid', 'createdAt', 'status', 'points', 'helpful'])) ||
+        (isAdmin() && areImmutableFieldsUnchanged(['authorUid', 'createdAt']))
+      );
+
+      allow delete: if isAdmin() ||
+        (isOwner(resource.data.authorUid) && resource.data.status == 'Needs Review');
+    }
+
+    match /community_posts/{postId} {
+      allow read: if true;
+
+      allow create: if isSignedIn() &&
+        isValidCommunityPost(request.resource.data) &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.status in ['Needs Review', 'In review'] &&
+        (!('points' in request.resource.data) || request.resource.data.points <= 20) &&
+        (!('helpful' in request.resource.data) || request.resource.data.helpful == 0);
+
+      allow update: if isValidCommunityPost(request.resource.data) && (
+        (isOwner(resource.data.authorUid) &&
+         resource.data.status in ['Needs Review', 'In review'] &&
+         request.resource.data.status == resource.data.status &&
+         areImmutableFieldsUnchanged(['authorUid', 'createdAt', 'status', 'points', 'helpful'])) ||
+        (isAdmin() && areImmutableFieldsUnchanged(['authorUid', 'createdAt']))
+      );
+
+      allow delete: if isAdmin() ||
+        (isOwner(resource.data.authorUid) && resource.data.status in ['Needs Review', 'In review']);
+
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if isSignedIn() &&
+          exists(/databases/$(database)/documents/community_posts/$(postId)) &&
+          isValidPostComment(request.resource.data);
+
+        allow update: if isAdmin() &&
+          areImmutableFieldsUnchanged(['uid', 'authorUid', 'createdAt']) &&
+          isValidPostComment(request.resource.data);
+
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /verifications/{verificationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.authorUid == request.auth.uid);
+
+      // Users can submit verifications only under their own `authorUid` with status locked to 'Needs Review'
+      allow create: if isSignedIn() &&
+        isValidVerification(request.resource.data) &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.status == 'Needs Review';
+
+      // Only admins can moderate status to 'Verified' / 'Rejected'
+      allow update: if isAdmin() &&
+        areImmutableFieldsUnchanged(['authorUid', 'createdAt', 'taskId']) &&
+        isValidVerification(request.resource.data);
+
+      allow delete: if isAdmin();
+    }
+
+    match /community_reports/{reportId} {
+      allow read: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidCommunityReport(request.resource.data) &&
+        request.resource.data.status == 'open';
+
+      allow update: if isAdmin() &&
+        areImmutableFieldsUnchanged(['postId', 'reportedAt', 'authorUid']) &&
+        isValidCommunityReport(request.resource.data);
+
+      allow delete: if isAdmin();
+    }
+
+    // 4. Default Deny-All Fallback
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

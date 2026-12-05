@@ -37,6 +37,10 @@ export interface CommunityTipDraft {
   confirmed: boolean;
   imageName?: string;
   imagePreview?: string;
+  imagePreviews?: string[];
+  transitTip?: string;
+  budget?: string;
+  tags?: string;
 }
 
 export interface SavedCommunityTip extends CommunityTipDraft {
@@ -651,6 +655,21 @@ export class AppStateService {
       savedNoticeIds: Array.isArray(state.savedNoticeIds) ? state.savedNoticeIds : [],
       savedDestinationIds: Array.isArray(state.savedDestinationIds) ? state.savedDestinationIds : [],
       savedEventIds: Array.isArray(state.savedEventIds) ? state.savedEventIds : [],
+      savedPostIds: Array.isArray(state.savedPostIds) ? state.savedPostIds : [],
+      followedAuthors: Array.isArray(state.followedAuthors) ? state.followedAuthors : [],
+      socialProfile: state.socialProfile && typeof state.socialProfile === 'object'
+        ? {
+            bio: typeof state.socialProfile.bio === 'string' && state.socialProfile.bio.trim()
+              ? state.socialProfile.bio.trim()
+              : defaults.socialProfile!.bio,
+            homeState: typeof state.socialProfile.homeState === 'string' && state.socialProfile.homeState.trim()
+              ? state.socialProfile.homeState.trim()
+              : defaults.socialProfile!.homeState,
+            displayNameOverride: typeof state.socialProfile.displayNameOverride === 'string' && state.socialProfile.displayNameOverride.trim()
+              ? state.socialProfile.displayNameOverride.trim()
+              : undefined,
+          }
+        : defaults.socialProfile,
       redeemedRewardIds: Array.isArray(state.redeemedRewardIds) ? state.redeemedRewardIds : [],
       completedVerificationIds: Array.isArray(state.completedVerificationIds) ? state.completedVerificationIds : [],
       verificationSubmissions: Array.isArray(state.verificationSubmissions) ? state.verificationSubmissions : [],

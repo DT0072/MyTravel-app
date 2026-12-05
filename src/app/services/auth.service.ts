@@ -27,8 +27,8 @@ export interface UserProfile {
   createdAt: string;
   photoURL?: string | null;
   provider?: string;
+  role?: 'traveler' | 'admin';
   travelerType?: TravelerType;
-  idNumber?: string;
   maskedIdNumber?: string;
   dobDisplay?: string;
   birthState?: string;
@@ -70,6 +70,21 @@ export class AuthService {
   get isAuthenticated(): boolean {
     const user = this.currentUser;
     return Boolean(user && !user.isGuest);
+  }
+
+  get isAdmin(): boolean {
+    const user = this.currentUser;
+    return Boolean(user && !user.isGuest && user.role === 'admin');
+  }
+
+  private sanitizeFirestorePayload<T extends object>(obj: T): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (v !== undefined && k !== 'idNumber') {
+        out[k] = v;
+      }
+    }
+    return out;
   }
 
   private initAuthListener(): void {
@@ -115,7 +130,6 @@ export class AuthService {
     displayName: string,
     verificationData?: {
       travelerType: TravelerType;
-      idNumber: string;
       maskedIdNumber?: string;
       dobDisplay?: string;
       birthState?: string;
@@ -146,7 +160,6 @@ export class AuthService {
       createdAt: nowIso,
       provider: 'password',
       travelerType,
-      idNumber: verificationData?.idNumber?.trim() || '',
       maskedIdNumber: verificationData?.maskedIdNumber,
       dobDisplay: verificationData?.dobDisplay,
       birthState: verificationData?.birthState,
@@ -159,7 +172,7 @@ export class AuthService {
     };
 
     try {
-      await setDoc(doc(this.fb.db, 'users', cred.user.uid), newProfile);
+      await setDoc(doc(this.fb.db, 'users', cred.user.uid), this.sanitizeFirestorePayload(newProfile));
     } catch (err) {
       console.warn('Could not save profile document to Firestore, continuing with local profile:', err);
     }
@@ -201,7 +214,6 @@ export class AuthService {
 
   async completeIdentityVerification(verificationData: {
     travelerType: TravelerType;
-    idNumber: string;
     maskedIdNumber?: string;
     dobDisplay?: string;
     birthState?: string;
@@ -218,7 +230,6 @@ export class AuthService {
     const updated: UserProfile = {
       ...user,
       travelerType: verificationData.travelerType,
-      idNumber: verificationData.idNumber.trim(),
       maskedIdNumber: verificationData.maskedIdNumber,
       dobDisplay: verificationData.dobDisplay,
       birthState: verificationData.birthState,
@@ -237,7 +248,7 @@ export class AuthService {
     };
 
     try {
-      await setDoc(doc(this.fb.db, 'users', user.uid), updated, { merge: true });
+      await setDoc(doc(this.fb.db, 'users', user.uid), this.sanitizeFirestorePayload(updated), { merge: true });
     } catch (err) {
       console.warn('Could not persist identity verification to Firestore:', err);
     }
@@ -275,9 +286,9 @@ export class AuthService {
       const snap = await getDoc(userDocRef);
       if (snap.exists()) {
         const data = snap.data() as Partial<UserProfile>;
-        const hasIdNumber = Boolean(data.idNumber && data.idNumber.trim().length >= 6);
+        const hasMaskedId = Boolean(data.maskedIdNumber && data.maskedIdNumber.trim().length >= 6);
         const verified = resolvedProvider === 'google.com'
-          ? Boolean(data.isVerified && hasIdNumber)
+          ? Boolean(data.isVerified && hasMaskedId)
           : (typeof data.isVerified === 'boolean' ? data.isVerified : true);
         return {
           uid: user.uid,
@@ -289,8 +300,8 @@ export class AuthService {
           createdAt: data.createdAt || new Date().toISOString(),
           photoURL: user.photoURL || data.photoURL || null,
           provider: data.provider || resolvedProvider,
+          role: data.role === 'admin' ? 'admin' : undefined,
           travelerType: verified ? (data.travelerType || 'malaysian') : data.travelerType,
-          idNumber: data.idNumber || '',
           maskedIdNumber: data.maskedIdNumber,
           dobDisplay: data.dobDisplay,
           birthState: data.birthState,
@@ -320,13 +331,12 @@ export class AuthService {
       photoURL: user.photoURL || null,
       provider: resolvedProvider,
       travelerType: isGoogle ? undefined : 'malaysian',
-      idNumber: '',
       nationality: isGoogle ? undefined : 'Malaysia',
       isVerified: !isGoogle,
     };
 
     try {
-      await setDoc(userDocRef, profile);
+      await setDoc(userDocRef, this.sanitizeFirestorePayload(profile));
     } catch (err) {
       console.warn('Could not write user profile to Firestore:', err);
     }

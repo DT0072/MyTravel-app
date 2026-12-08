@@ -58,6 +58,12 @@ yarn-error.log
 /.angular/cache
 .sass-cache/
 /.nx
+
+# Local notes, audits, and macOS duplicates
+.agents/
+audit/
+.DS_Store
+* 2.*
 /.nx/cache
 /connect.lock
 /coverage

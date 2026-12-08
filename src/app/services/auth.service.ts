@@ -183,6 +183,7 @@ export class AuthService {
 
   async logout(): Promise<void> {
     this.clearGuestUser();
+    this.appState.resetState();
     await signOut(this.fb.auth);
     this.currentUserSubject.next(null);
   }

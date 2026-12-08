@@ -204,7 +204,7 @@ export const MALAYSIA_DESTINATIONS: TourismDestination[] = [
     name: 'Thean Hou Temple',
     state: 'Kuala Lumpur',
     category: 'culture',
-    image: 'assets/Thean-ho-temple.png',
+    image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Thean_Hou_Temple%2C_Kuala_Lumpur-1.jpg/960px-Thean_Hou_Temple%2C_Kuala_Lumpur-1.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail',
     nearestHub: 'KL Sentral',
     transitLine: 'LRT Kelana Jaya / MRT Kajang + Rapid KL',
     lat: 3.1219,

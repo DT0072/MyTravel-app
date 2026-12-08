@@ -55,6 +55,26 @@ const routes: Routes = [
         data: { section: 'help' }
       },
       {
+        path: 'profile/accessibility',
+        redirectTo: '/tabs/tab4?view=accessibility',
+        pathMatch: 'full'
+      },
+      {
+        path: 'profile/rewards',
+        redirectTo: '/tabs/tab4?view=reward',
+        pathMatch: 'full'
+      },
+      {
+        path: 'profile/passport',
+        redirectTo: '/tabs/tab4?view=passport',
+        pathMatch: 'full'
+      },
+      {
+        path: 'profile/challenges',
+        redirectTo: '/tabs/tab4?view=challenges',
+        pathMatch: 'full'
+      },
+      {
         path: '',
         redirectTo: '/tabs/tab1',
         pathMatch: 'full'

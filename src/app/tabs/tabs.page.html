@@ -1,24 +1,50 @@
-<ion-tabs>
-  <ion-tab-bar slot="bottom" [attr.aria-label]="t(copy.tabBarAria)" [class.tab-bar-hovered]="isHovered"
+<svg class="mt-lens-svg" aria-hidden="true" focusable="false">
+  <defs>
+    <filter
+      #lensFilter
+      id="mt-tab-lens-refract"
+      filterUnits="userSpaceOnUse"
+      primitiveUnits="userSpaceOnUse"
+      x="0"
+      y="0"
+      width="102"
+      height="54"
+      color-interpolation-filters="sRGB">
+      <feImage #lensMapImg x="0" y="0" width="102" height="54" href="" preserveAspectRatio="none" result="dispMap" />
+      <feDisplacementMap in="SourceGraphic" in2="dispMap" scale="32" xChannelSelector="R" yChannelSelector="G" result="dispR" />
+      <feColorMatrix in="dispR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="chanR" />
+      <feDisplacementMap in="SourceGraphic" in2="dispMap" scale="23" xChannelSelector="R" yChannelSelector="G" result="dispG" />
+      <feColorMatrix in="dispG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="chanG" />
+      <feDisplacementMap in="SourceGraphic" in2="dispMap" scale="14" xChannelSelector="R" yChannelSelector="G" result="dispB" />
+      <feColorMatrix in="dispB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="chanB" />
+      <feBlend in="chanR" in2="chanG" mode="screen" result="rg" />
+      <feBlend in="rg" in2="chanB" mode="screen" />
+    </filter>
+  </defs>
+</svg>
+
+<ion-tabs (ionTabsDidChange)="onTabsDidChange($event)">
+  <ion-tab-bar #tabBar slot="bottom" [attr.aria-label]="t(copy.tabBarAria)" [class.tab-bar-hovered]="isHovered" [class.lens-lifted]="isLensLifted"
                (mouseenter)="isHovered = true"
                (mouseleave)="isHovered = false">
+    <span #tabLens class="tab-glass-lens" [class.lifted]="isLensLifted" aria-hidden="true"></span>
 
-    <ion-tab-button tab="tab1" href="/tabs/tab1" [attr.aria-label]="tabAriaLabel('explore')">
+    <ion-tab-button appGlassPress tab="tab1" href="/tabs/tab1" [attr.aria-label]="tabAriaLabel('explore')">
       <ion-icon aria-hidden="true" name="compass-outline"></ion-icon>
       <ion-label>{{ t(copy.explore) }}</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="tab2" href="/tabs/tab2" [attr.aria-label]="tabAriaLabel('navigate')">
+    <ion-tab-button appGlassPress tab="tab2" href="/tabs/tab2" [attr.aria-label]="tabAriaLabel('navigate')">
       <ion-icon aria-hidden="true" name="train-outline"></ion-icon>
       <ion-label>{{ t(copy.navigate) }}</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="tab3" href="/tabs/tab3" [attr.aria-label]="tabAriaLabel('community')" (click)="onCommunityTabClick($event)">
+    <ion-tab-button appGlassPress tab="tab3" href="/tabs/tab3" [attr.aria-label]="tabAriaLabel('community')" (click)="onCommunityTabClick($event)">
       <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
       <ion-label>{{ t(copy.community) }}</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="tab4" href="/tabs/tab4" [attr.aria-label]="tabAriaLabel('profile')" (click)="onProfileTabClick($event)">
+    <ion-tab-button appGlassPress tab="tab4" href="/tabs/tab4" [attr.aria-label]="tabAriaLabel('profile')" (click)="onProfileTabClick($event)">
       <ion-icon aria-hidden="true" name="person-outline"></ion-icon>
       <ion-label>{{ t(copy.profile) }}</ion-label>
     </ion-tab-button>

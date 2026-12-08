@@ -13,6 +13,7 @@ import {
   TourismNewsCategory,
   TourismNewsItem,
 } from '../services/tourism-data.service';
+import { triggerGlassHaptic } from '../shared/utils/haptics';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
 import {
   buildChallengeProgress,
@@ -598,13 +599,22 @@ export class Tab1Page implements OnDestroy {
     this.startHeroCarousel();
   }
 
+  private hasEnteredOnce = false;
+  tabReentering = false;
+
   ionViewWillEnter(): void {
     this.language = this.accessibilityPreferencesService.getPreferences().language;
     this.refreshState();
     this.startHeroCarousel();
+    if (this.hasEnteredOnce) {
+      this.tabReentering = true;
+    } else {
+      this.hasEnteredOnce = true;
+    }
   }
 
   ionViewWillLeave(): void {
+    this.tabReentering = false;
     this.stopHeroCarousel();
     this.closeActiveSheet();
   }
@@ -1016,6 +1026,50 @@ export class Tab1Page implements OnDestroy {
     return this.t(this.copy.planTransitRoute);
   }
 
+  private heroSwipeStartX = 0;
+  private heroSwipeStartY = 0;
+  private heroSwipeActive = false;
+
+  onHeroTouchStart(event: TouchEvent): void {
+    const touch = event.touches?.[0];
+    if (!touch) return;
+    this.heroSwipeStartX = touch.clientX;
+    this.heroSwipeStartY = touch.clientY;
+    this.heroSwipeActive = true;
+  }
+
+  onHeroTouchEnd(event: TouchEvent): void {
+    if (!this.heroSwipeActive) return;
+    this.heroSwipeActive = false;
+    const touch = event.changedTouches?.[0];
+    if (!touch) return;
+    this.commitHeroSwipe(touch.clientX - this.heroSwipeStartX, touch.clientY - this.heroSwipeStartY);
+  }
+
+  onHeroPointerDown(event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
+    this.heroSwipeStartX = event.clientX;
+    this.heroSwipeStartY = event.clientY;
+    this.heroSwipeActive = true;
+  }
+
+  onHeroPointerUp(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || !this.heroSwipeActive) return;
+    this.heroSwipeActive = false;
+    this.commitHeroSwipe(event.clientX - this.heroSwipeStartX, event.clientY - this.heroSwipeStartY);
+  }
+
+  private commitHeroSwipe(dx: number, dy: number): void {
+    if (this.heroDestinations.length < 2) return;
+    if (Math.abs(dx) < 36 || Math.abs(dx) <= Math.abs(dy)) return;
+    const total = this.heroDestinations.length;
+    const nextIdx = dx < 0
+      ? (this.heroSlideIndex + 1) % total
+      : (this.heroSlideIndex - 1 + total) % total;
+    triggerGlassHaptic('selection');
+    this.selectHeroSlide(nextIdx);
+  }
+
   selectHeroSlide(index: number): void {
     if (index < 0 || index >= this.heroDestinations.length) {
       return;
@@ -1396,27 +1450,27 @@ export class Tab1Page implements OnDestroy {
     const passportSummary = buildPassportSummary(progress);
     const collectedStamps = this.authService.isAuthenticated
       ? stamps.filter((s) => s.active).length
-      : passportSummary.collectedCount;
-    const totalStamps = this.authService.isAuthenticated
-      ? stamps.length
-      : passportSummary.totalCount;
+      : 0;
+    const totalStamps = stamps.length || passportSummary.totalCount;
     const challengeSummary = buildChallengeProgress(progress, collectedStamps);
     const verificationProgress = buildVerificationProgress(state.completedVerificationIds);
     this.ecoPoints = this.authService.isAuthenticated
       ? Math.max(state.ecoPoints, this.currentUser?.ecoPoints ?? 0)
-      : state.ecoPoints;
-    this.savedNoticeCount = state.savedNoticeIds.length;
-    this.savedDestinationIds = state.savedDestinationIds ?? [];
-    this.savedEventIds = state.savedEventIds ?? [];
+      : 0;
+    this.savedNoticeCount = this.authService.isAuthenticated ? state.savedNoticeIds.length : 0;
+    this.savedDestinationIds = this.authService.isAuthenticated ? (state.savedDestinationIds ?? []) : [];
+    this.savedEventIds = this.authService.isAuthenticated ? (state.savedEventIds ?? []) : [];
     this.activeJourney = state.activeJourney;
     this.passportCollectedCount = collectedStamps;
     this.passportTotalCount = totalStamps;
-    this.challengeCompletedSteps = challengeSummary.completedSteps;
+    this.challengeCompletedSteps = this.authService.isAuthenticated ? challengeSummary.completedSteps : 0;
     this.challengeTotalSteps = challengeSummary.totalSteps;
-    this.verificationCompletedCount = verificationProgress.completedCount;
+    this.verificationCompletedCount = this.authService.isAuthenticated ? verificationProgress.completedCount : 0;
     this.verificationTotalCount = verificationProgress.totalCount;
     this.loadHomeEvents();
-    this.verificationTask = verificationProgress.nextTask;
+    this.verificationTask = this.authService.isAuthenticated
+      ? verificationProgress.nextTask
+      : buildVerificationProgress([]).nextTask;
   }
 
   private formatEventDateLabel(rawDate: string, locale: string): string {

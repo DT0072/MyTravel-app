@@ -10,7 +10,7 @@
 
     <ng-container *ngIf="view === 'community'">
       <div class="mt-page-heading"><h1>{{ t(copy.pageTitle) }}</h1><p>{{ t(copy.pageSubtitle) }}</p></div>
-      <div class="community-tabs" role="tablist" [attr.aria-label]="t(copy.communityTabsAria)"><button id="community-tab-tips" type="button" role="tab" [class.active]="communityTab === 'tips'" [attr.aria-selected]="communityTab === 'tips'" [attr.tabindex]="communityTabTabIndex('tips')" aria-controls="community-panel-tips" (click)="setCommunityTab('tips')" (keydown)="onCommunityTabKeydown($event, 'tips')">{{ t(copy.tipsTab) }}</button><button id="community-tab-verification" type="button" role="tab" [class.active]="communityTab === 'verification'" [attr.aria-selected]="communityTab === 'verification'" [attr.tabindex]="communityTabTabIndex('verification')" aria-controls="community-panel-verification" (click)="setCommunityTab('verification')" (keydown)="onCommunityTabKeydown($event, 'verification')">{{ t(copy.verificationTab) }}</button></div>
+      <div appGlassSegments class="community-tabs" role="tablist" [attr.aria-label]="t(copy.communityTabsAria)"><button id="community-tab-tips" type="button" role="tab" [class.active]="communityTab === 'tips'" [attr.aria-selected]="communityTab === 'tips'" [attr.tabindex]="communityTabTabIndex('tips')" aria-controls="community-panel-tips" (click)="setCommunityTab('tips')" (keydown)="onCommunityTabKeydown($event, 'tips')">{{ t(copy.tipsTab) }}</button><button id="community-tab-verification" type="button" role="tab" [class.active]="communityTab === 'verification'" [attr.aria-selected]="communityTab === 'verification'" [attr.tabindex]="communityTabTabIndex('verification')" aria-controls="community-panel-verification" (click)="setCommunityTab('verification')" (keydown)="onCommunityTabKeydown($event, 'verification')">{{ t(copy.verificationTab) }}</button></div>
 
       <ng-container *ngIf="communityTab === 'tips'; else verificationFeed">
         <div id="community-panel-tips" role="tabpanel" aria-labelledby="community-tab-tips">
@@ -33,7 +33,7 @@
               <ion-icon aria-hidden="true" name="close-circle"></ion-icon>
             </button>
           </div>
-          <div class="layout-toggle" role="group" [attr.aria-label]="t(copy.communityTabsAria)">
+          <div appGlassSegments class="layout-toggle" role="group" [attr.aria-label]="t(copy.communityTabsAria)">
             <button type="button" [class.active]="feedLayout === 'grid'" (click)="setFeedLayout('grid')">
               <ion-icon aria-hidden="true" name="grid-outline"></ion-icon>
               <span>{{ t(copy.gridView) }}</span>
@@ -43,13 +43,16 @@
               <span>{{ t(copy.feedView) }}</span>
             </button>
           </div>
-          <button type="button" class="my-profile-pill" (click)="openMyCreatorProfile()">
-            <span class="mini-avatar">{{ myCreatorInitials }}</span>
+          <button appGlassPress type="button" class="my-profile-pill" (click)="openMyCreatorProfile()">
+            <span class="mini-avatar">
+              <ion-icon *ngIf="!isAuthenticated" aria-hidden="true" name="person-outline"></ion-icon>
+              <ng-container *ngIf="isAuthenticated">{{ myCreatorInitials }}</ng-container>
+            </span>
             <span>{{ t(copy.myProfileBtn) }}</span>
           </button>
         </div>
 
-        <div class="community-scope-bar" role="group" [attr.aria-label]="t(copy.communityTabsAria)">
+        <div appGlassSegments class="community-scope-bar" role="group" [attr.aria-label]="t(copy.communityTabsAria)">
           <button type="button" [class.active]="feedScope === 'all'" (click)="setFeedScope('all')">
             {{ t(copy.scopeAll) }} <em>{{ posts.length }}</em>
           </button>
@@ -81,12 +84,12 @@
           </div>
         </section>
 
-        <div class="community-category-chips" role="group" [attr.aria-label]="t(copy.filterCategoryAria)">
+        <div appGlassSegments class="community-category-chips" role="group" [attr.aria-label]="t(copy.filterCategoryAria)">
           <button type="button" [class.active]="filterCategory === 'All'" (click)="selectCategoryChip('All')">{{ t(copy.allCategories) }}</button>
           <button type="button" *ngFor="let category of categoryOptions" [class.active]="filterCategory === category" (click)="selectCategoryChip(category)">{{ categoryLabel(category) }}</button>
         </div>
 
-        <div class="community-trending-tags" role="group" [attr.aria-label]="t(copy.trendingTopics)">
+        <div appGlassSegments class="community-trending-tags" role="group" [attr.aria-label]="t(copy.trendingTopics)">
           <span class="trending-label">{{ t(copy.trendingTopics) }}</span>
           <button
             type="button"
@@ -177,7 +180,7 @@
             {{ t(copy.clearSearch) }}
           </button>
         </section>
-        <button class="mt-primary add-tip" type="button" [attr.aria-label]="addTipAriaLabel()" (click)="openAddTip()">{{ t(copy.addTip) }}</button>
+        <button appGlassPress class="mt-primary add-tip" type="button" [attr.aria-label]="addTipAriaLabel()" (click)="openAddTip()">{{ t(copy.addTip) }}</button>
         <button class="mt-card mission-card" type="button" [attr.aria-label]="communityMissionAriaLabel()" (click)="openCommunityMission()"><img class="mt-mascot-cheer" [class.mt-mascot-burst]="manjaMissionBurst" src="assets/mytravel/manja-cheer.png" [alt]="t(copy.manjaMascotAlt)"><span><b>{{ verificationMissionTitleLabel }}</b><small>{{ verificationMissionCopyLabel }}</small><i><u [style.width]="verificationMissionWidth"></u></i></span><em>{{ verificationMissionActionLabel }}</em></button>
         </div>
       </ng-container>
@@ -232,9 +235,24 @@
     </ng-container>
 
     <ng-container *ngIf="view === 'creator'">
+      <ng-container *ngIf="isViewingOwnProfile() && !isAuthenticated; else authenticatedOrOtherCreator">
+        <div class="sub-heading">
+          <button appGlassPress class="mt-back" type="button" [attr.aria-label]="t(copy.backToCommunity)" (click)="returnToCommunity()"><ion-icon aria-hidden="true" name="arrow-back"></ion-icon></button>
+          <h1>{{ t(copy.myProfileBtn) }}</h1>
+        </div>
+        <section class="mt-card guest-profile-gate">
+          <div class="guest-gate-avatar"><ion-icon aria-hidden="true" name="person-outline"></ion-icon></div>
+          <h2>{{ language === 'BM' ? 'Log masuk ke profil komuniti anda' : 'Sign in to your community profile' }}</h2>
+          <p>{{ language === 'BM' ? 'Kongsi nota perjalanan Malaysia, ikuti pengembara lain, simpan tempat kegemaran dan kumpul Mata Eko.' : 'Share Malaysian travel notes, follow explorers, bookmark places, and earn Eco-Points.' }}</p>
+          <button appGlassPress type="button" class="mt-primary" (click)="goToSignIn()">
+            {{ language === 'BM' ? 'Log masuk / Daftar' : 'Sign in / Create account' }}
+          </button>
+        </section>
+      </ng-container>
+      <ng-template #authenticatedOrOtherCreator>
       <ng-container *ngIf="creatorProfileMeta() as creator">
         <div class="sub-heading">
-          <button class="mt-back" type="button" [attr.aria-label]="t(copy.backToCommunity)" (click)="returnToCommunity()"><ion-icon aria-hidden="true" name="arrow-back"></ion-icon></button>
+          <button appGlassPress class="mt-back" type="button" [attr.aria-label]="t(copy.backToCommunity)" (click)="returnToCommunity()"><ion-icon aria-hidden="true" name="arrow-back"></ion-icon></button>
           <h1>{{ creator.name }}</h1>
         </div>
 
@@ -244,7 +262,7 @@
             <div class="creator-hero-info">
               <div class="creator-name-row">
                 <h2>{{ creator.name }}</h2>
-                <span class="creator-verified-badge"><ion-icon aria-hidden="true" name="checkmark-circle"></ion-icon> {{ t(copy.verifiedExplorer) }}</span>
+                <span class="creator-verified-badge" *ngIf="!isViewingOwnProfile() || isCurrentUserVerified"><ion-icon aria-hidden="true" name="checkmark-circle"></ion-icon> {{ t(copy.verifiedExplorer) }}</span>
               </div>
               <small class="creator-location">● {{ creator.state }}</small>
               <p class="creator-bio">{{ creator.bio }}</p>
@@ -311,7 +329,7 @@
           </div>
         </section>
 
-        <div class="creator-tabs" role="tablist">
+        <div appGlassSegments class="creator-tabs" role="tablist">
           <button type="button" [class.active]="creatorTab === 'posts'" (click)="creatorTab = 'posts'">{{ t(copy.creatorPostsTab) }} ({{ creator.posts.length }})</button>
           <button type="button" *ngIf="isViewingOwnProfile()" [class.active]="creatorTab === 'saved'" (click)="creatorTab = 'saved'">{{ t(copy.creatorSavedTab) }} ({{ creatorSavedPosts().length }})</button>
           <button type="button" [class.active]="creatorTab === 'followers'" (click)="creatorTab = 'followers'">{{ t(copy.creatorFollowersTab) }} ({{ creator.followers.length }})</button>
@@ -393,6 +411,7 @@
           </ng-template>
         </ng-container>
       </ng-container>
+      </ng-template>
     </ng-container>
 
     <ng-container *ngIf="view === 'verification'">
@@ -434,7 +453,7 @@
 
   <div class="sheet-backdrop detail-backdrop" *ngIf="selectedPost" (click)="closePostDetail()">
     <section class="report-sheet post-detail-sheet xhs-modal" role="dialog" aria-modal="true" [attr.aria-label]="t(selectedPost.place)" (click)="$event.stopPropagation()">
-      <button class="sheet-close xhs-close" type="button" [attr.aria-label]="t(copy.backToCommunity)" (click)="closePostDetail()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
+      <button appGlassPress class="sheet-close xhs-close" type="button" [attr.aria-label]="t(copy.backToCommunity)" (click)="closePostDetail()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
 
       <!-- Left Pane: Swipeable Multi-Image Carousel (小红书 / Instagram Gallery) -->
       <div class="xhs-media-pane" *ngIf="postGalleryImages(selectedPost).length > 0">

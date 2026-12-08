@@ -918,6 +918,15 @@ export class Tab3Page implements OnDestroy {
 
   toggleFollowAuthor(author: string, event?: Event): void {
     event?.stopPropagation();
+    if (!this.isAuthenticated) {
+      this.showToast(
+        this.language === 'BM'
+          ? 'Sila log masuk untuk mengikuti pengembara.'
+          : 'Please sign in to follow explorers.',
+      );
+      this.goToSignIn();
+      return;
+    }
     const followed = this.appStateService.toggleFollowedAuthor(author);
     if (followed) {
       this.followedAuthors.add(author);
@@ -926,6 +935,18 @@ export class Tab3Page implements OnDestroy {
       this.followedAuthors.delete(author);
       this.showToast(this.t(this.copy.unfollowedToast));
     }
+  }
+
+  get isAuthenticated(): boolean {
+    return this.authService.isAuthenticated;
+  }
+
+  get isCurrentUserVerified(): boolean {
+    return Boolean(this.authService.currentUser && !this.authService.currentUser.isGuest && this.authService.currentUser.isVerified);
+  }
+
+  goToSignIn(): void {
+    void this.router.navigate(['/login'], { queryParams: { returnUrl: '/tabs/tab3?view=creator' } });
   }
 
   get myCreatorDisplayName(): string {
@@ -989,7 +1010,7 @@ export class Tab3Page implements OnDestroy {
       }
       return pAuthor.toLowerCase() === name.toLowerCase();
     });
-    const baseFollowers = preset?.followers ?? (isOwn ? ['Aisyah', 'Mei Ling'] : ['Aiman']);
+    const baseFollowers = preset?.followers ?? (isOwn ? [] : ['Aiman']);
     const followers = !isOwn && this.isAuthorFollowed(name) && !baseFollowers.includes(this.myCreatorDisplayName)
       ? [this.myCreatorDisplayName, ...baseFollowers]
       : baseFollowers;
@@ -1720,16 +1741,21 @@ export class Tab3Page implements OnDestroy {
 
   private refreshState(): void {
     const state = this.appStateService.getSnapshot();
+    const isAuth = this.isAuthenticated;
     this.savedPostIds.clear();
-    for (const id of state.savedPostIds ?? []) {
-      this.savedPostIds.add(id);
+    if (isAuth) {
+      for (const id of state.savedPostIds ?? []) {
+        this.savedPostIds.add(id);
+      }
     }
     this.followedAuthors.clear();
-    for (const author of state.followedAuthors ?? []) {
-      this.followedAuthors.add(author);
+    if (isAuth) {
+      for (const author of state.followedAuthors ?? []) {
+        this.followedAuthors.add(author);
+      }
     }
-    const reactions = this.reactionMap(state.postReactions);
-    const savedTips = state.communityTips.map((tip) => this.mapSavedTip(tip, reactions));
+    const reactions = isAuth ? this.reactionMap(state.postReactions) : new Map<string, CommunityPost['reaction']>();
+    const savedTips = isAuth ? state.communityTips.map((tip) => this.mapSavedTip(tip, reactions)) : [];
     const firestorePosts: CommunityPost[] = this.remotePosts.map((rp) => ({
       id: rp.id,
       state: rp.state,
@@ -1772,13 +1798,15 @@ export class Tab3Page implements OnDestroy {
       ...notice,
       saved: savedNoticeIds.has(notice.id),
     }));
-    this.completedVerificationIdSet = new Set(state.completedVerificationIds);
-    this.verificationProgress = buildVerificationProgress(state.completedVerificationIds);
-    this.verificationTask = getNextVerificationTask(state.completedVerificationIds);
-    this.communityMissionCompletedCount = Math.min(
-      state.contributions.filter((contribution) => contribution.type === 'Travel tip' || contribution.type === 'Verification').length,
-      this.communityMissionTargetCount,
-    );
+    this.completedVerificationIdSet = isAuth ? new Set(state.completedVerificationIds) : new Set();
+    this.verificationProgress = buildVerificationProgress(isAuth ? state.completedVerificationIds : []);
+    this.verificationTask = getNextVerificationTask(isAuth ? state.completedVerificationIds : []);
+    this.communityMissionCompletedCount = isAuth
+      ? Math.min(
+          state.contributions.filter((contribution) => contribution.type === 'Travel tip' || contribution.type === 'Verification').length,
+          this.communityMissionTargetCount,
+        )
+      : 0;
   }
 
   private buildSeededPosts(reactions: Map<string, CommunityPost['reaction']>): CommunityPost[] {

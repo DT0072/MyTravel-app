@@ -134,7 +134,7 @@
 
           <div class="swap-row">
             <span class="swap-divider" aria-hidden="true"></span>
-            <button class="swap-button" type="button" [attr.aria-label]="t(copy.swapLocations)" (click)="swap()">
+            <button appGlassPress class="swap-button" type="button" [attr.aria-label]="t(copy.swapLocations)" (click)="swap()">
               <ion-icon aria-hidden="true" name="swap-vertical"></ion-icon>
             </button>
           </div>
@@ -174,7 +174,7 @@
           </p>
           <p *ngIf="preferAccessibleRoutes" class="planner-note"><ion-icon aria-hidden="true" name="accessibility-outline"></ion-icon> {{ t(copy.accessibleRoutesNote) }}</p>
           <p *ngIf="plannerError" class="planner-error" role="alert">{{ plannerError }}</p>
-          <button class="mt-primary find-route" type="button" [attr.aria-label]="findRouteButtonAriaLabel()" (click)="findRoute()">
+          <button appGlassPress class="mt-primary find-route" type="button" [attr.aria-label]="findRouteButtonAriaLabel()" (click)="findRoute()">
             <ion-icon aria-hidden="true" name="search"></ion-icon> {{ t(copy.findRoute) }}
           </button>
         </section>
@@ -262,7 +262,7 @@
               <div><b>{{ to }}</b><small>{{ journeyArrivalSummary() }}</small></div>
             </section>
 
-            <div class="sort-row" role="group" [attr.aria-label]="t(copy.sortRoutesAria)">
+            <div appGlassSegments class="sort-row" role="group" [attr.aria-label]="t(copy.sortRoutesAria)">
               <button
                 *ngFor="let item of ['Fastest','Less walking','Accessible']"
                 type="button"

@@ -812,14 +812,15 @@ export class NavigationService implements OnDestroy {
         let fromLabel = leg.fromStopName;
         let toLabel = leg.toStopName;
         if (sameName) {
+          if (hasStationWord.test(fromLabel)) {
+            return language === 'BM'
+              ? `Berjalan ${dist} di dalam stesen ${fromLabel}`
+              : `Walk ${dist} inside ${fromLabel} interchange`;
+          }
           if (legIndex === 0) {
-            toLabel = hasStationWord.test(toLabel)
-              ? toLabel
-              : (language === 'BM' ? `Stesen ${toLabel}` : `${toLabel} Station`);
+            toLabel = language === 'BM' ? `Stesen ${toLabel}` : `${toLabel} Station`;
           } else {
-            fromLabel = hasStationWord.test(fromLabel)
-              ? fromLabel
-              : (language === 'BM' ? `Stesen ${fromLabel}` : `${fromLabel} Station`);
+            fromLabel = language === 'BM' ? `Stesen ${fromLabel}` : `${fromLabel} Station`;
           }
         }
         return language === 'BM'

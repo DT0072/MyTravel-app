@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.mytravel.app',
+  appId: 'com.kelvindt.mytravel.app',
   appName: 'MyTravel',
   webDir: 'www',
   backgroundColor: '#061957',
@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
     iosScheme: 'capacitor',
   },
   ios: {
-    contentInset: 'automatic',
+    contentInset: 'never',
     allowsLinkPreview: false,
   },
   android: {
@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
     StatusBar: {
       style: 'DARK',
       backgroundColor: '#061957',
-      overlaysWebView: false,
+      overlaysWebView: true,
     },
     Keyboard: {
       resizeOnFullScreen: true,

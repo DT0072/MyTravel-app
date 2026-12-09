@@ -19,7 +19,7 @@
       <p>{{ mode === 'verify-identity' ? t(copy.verifyStepSubtitle) : t(copy.subtitle) }}</p>
     </div>
 
-    <div class="auth-segment" role="tablist" *ngIf="mode !== 'verify-identity'">
+    <div appGlassSegments class="auth-segment" role="tablist" *ngIf="mode !== 'verify-identity'">
       <button
         type="button"
         role="tab"
@@ -44,7 +44,7 @@
     <ng-template #identityVerificationFields>
       <div class="traveler-type-section">
         <span class="field-title">{{ t(copy.travelerTypePrompt) }}</span>
-        <div class="traveler-type-toggle" role="radiogroup" [attr.aria-label]="t(copy.travelerTypePrompt)">
+        <div appGlassSegments class="traveler-type-toggle" role="radiogroup" [attr.aria-label]="t(copy.travelerTypePrompt)">
           <button
             type="button"
             role="radio"

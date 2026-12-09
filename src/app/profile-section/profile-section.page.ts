@@ -6,6 +6,7 @@ import {
   TextSize,
 } from '../services/accessibility-preferences.service';
 import { AppContribution, AppStateService } from '../services/app-state.service';
+import { AuthService } from '../services/auth.service';
 import { TourismDataService } from '../services/tourism-data.service';
 
 type LocalizedText = Record<AppLanguage, string>;
@@ -341,6 +342,13 @@ export class ProfileSectionPage implements OnInit {
   }
 
   handlePrimaryAction(): void {
+    if (
+      this.isGuestMode
+      && (this.section === 'my-contributions' || this.section === 'journey-history' || this.section === 'saved-destinations')
+    ) {
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: `/tabs/profile/${this.section}` } });
+      return;
+    }
     switch (this.section) {
       case 'my-contributions':
         void this.router.navigate(['/tabs/tab3'], { queryParams: { view: 'add' } });
@@ -436,6 +444,17 @@ export class ProfileSectionPage implements OnInit {
 
   private buildJourneyHistoryContent(): ProfileSectionContent {
     const staticContent = renderStaticSection(PROFILE_SECTION_COPY['journey-history'], this.language);
+    if (this.isGuestMode) {
+      return {
+        ...staticContent,
+        summaryValue: '0',
+        summaryCopy: this.language === 'BM'
+          ? 'Log masuk untuk menyimpan dan melihat sejarah perjalanan serta Mata Eko anda.'
+          : 'Sign in to save and review your completed journeys and Eco-Points.',
+        primaryAction: this.language === 'BM' ? 'Log masuk' : 'Sign in',
+        items: [],
+      };
+    }
     const journeys = this.appStateService.getSnapshot().journeyHistory;
     const earnedJourneys = journeys.filter((journey) => journey.points > 0).length;
     const totalPoints = journeys.reduce((total, journey) => total + journey.points, 0);
@@ -458,6 +477,17 @@ export class ProfileSectionPage implements OnInit {
 
   private buildContributionContent(): ProfileSectionContent {
     const staticContent = renderStaticSection(PROFILE_SECTION_COPY['my-contributions'], this.language);
+    if (this.isGuestMode) {
+      return {
+        ...staticContent,
+        summaryValue: '0',
+        summaryCopy: this.language === 'BM'
+          ? 'Log masuk untuk menghantar tip perjalanan dan menjejaki sumbangan anda.'
+          : 'Sign in to publish travel tips and track your community contributions.',
+        primaryAction: this.language === 'BM' ? 'Log masuk' : 'Sign in',
+        items: [],
+      };
+    }
     const contributions = this.appStateService.getSnapshot().contributions;
     const approvedCount = contributions.filter((contribution) => contribution.status === 'Approved').length;
     const pendingCount = contributions.length - approvedCount;
@@ -479,9 +509,42 @@ export class ProfileSectionPage implements OnInit {
   private buildSettingsContent(): ProfileSectionContent {
     const staticContent = renderStaticSection(PROFILE_SECTION_COPY.settings, this.language);
     const preferences = this.accessibilityPreferencesService.getPreferences();
-    const savedNoticeCount = this.appStateService.getSnapshot().savedNoticeIds.length;
+    const savedNoticeCount = this.isGuestMode ? 0 : this.appStateService.getSnapshot().savedNoticeIds.length;
     const helperCount = Object.values(preferences.settings).filter(Boolean).length;
     const languageLabel = this.languageRegionLabel(preferences.language);
+
+    const items: ProfileSectionItem[] = [
+      ...(this.isGuestMode
+        ? [{
+            title: this.language === 'BM' ? 'Status akaun' : 'Account status',
+            subtitle: this.language === 'BM'
+              ? 'Mod tetamu · Tetapan bahasa & kebolehcapaian disimpan pada peranti ini.'
+              : 'Guest mode · Language and accessibility preferences stay on this device.',
+            meta: this.language === 'BM' ? 'Log masuk untuk penyegerakan awan' : 'Sign in for cloud sync',
+            action: 'profile' as ProfileSectionAction,
+          }]
+        : []),
+      {
+        title: this.t(SECTION_UI_COPY.languageAndRegion),
+        subtitle: `${languageLabel} · Malaysia`,
+        meta: this.t(SECTION_UI_COPY.switchLanguage),
+        action: 'accessibility',
+      },
+      {
+        title: this.t(SECTION_UI_COPY.notificationPreferences),
+        subtitle: this.t(SECTION_UI_COPY.notificationSubtitle),
+        meta: this.savedNoticeReadinessMeta(savedNoticeCount),
+        action: 'notices',
+      },
+      {
+        title: this.t(SECTION_UI_COPY.accessibilitySupport),
+        subtitle: `${this.helperSummary(helperCount)} · ${preferences.settings.wheelchair ? this.t(SECTION_UI_COPY.accessibleRoutesOn) : this.t(SECTION_UI_COPY.accessibleRoutesOff)}`,
+        meta: this.interpolate(this.t(SECTION_UI_COPY.accessibilityMeta), {
+          size: this.textSizeLabel(preferences.textSize),
+        }),
+        action: 'accessibility',
+      },
+    ];
 
     return {
       ...staticContent,
@@ -489,35 +552,37 @@ export class ProfileSectionPage implements OnInit {
       summaryCopy: this.language === 'EN'
         ? `${languageLabel} selected · ${helperCount} accessibility helpers active.`
         : `${languageLabel} dipilih · ${helperCount} bantuan kebolehcapaian aktif.`,
-      items: [
-        {
-          title: this.t(SECTION_UI_COPY.languageAndRegion),
-          subtitle: `${languageLabel} · Malaysia`,
-          meta: this.t(SECTION_UI_COPY.switchLanguage),
-          action: 'accessibility',
-        },
-        {
-          title: this.t(SECTION_UI_COPY.notificationPreferences),
-          subtitle: this.t(SECTION_UI_COPY.notificationSubtitle),
-          meta: this.savedNoticeReadinessMeta(savedNoticeCount),
-          action: 'notices',
-        },
-        {
-          title: this.t(SECTION_UI_COPY.accessibilitySupport),
-          subtitle: `${this.helperSummary(helperCount)} · ${preferences.settings.wheelchair ? this.t(SECTION_UI_COPY.accessibleRoutesOn) : this.t(SECTION_UI_COPY.accessibleRoutesOff)}`,
-          meta: this.interpolate(this.t(SECTION_UI_COPY.accessibilityMeta), {
-            size: this.textSizeLabel(preferences.textSize),
-          }),
-          action: 'accessibility',
-        },
-      ],
+      items,
     };
   }
 
   private readonly tourismDataService = inject(TourismDataService);
+  private readonly authService = inject(AuthService, { optional: true });
+
+  get isGuestAccountSection(): boolean {
+    return (
+      this.isGuestMode
+      && (this.section === 'my-contributions' || this.section === 'journey-history' || this.section === 'saved-destinations')
+    );
+  }
+
+  private get isGuestMode(): boolean {
+    return Boolean(this.authService && !this.authService.isAuthenticated);
+  }
 
   private buildSavedDestinationsContent(): ProfileSectionContent {
     const staticContent = renderStaticSection(PROFILE_SECTION_COPY['saved-destinations'], this.language);
+    if (this.isGuestMode) {
+      return {
+        ...staticContent,
+        summaryValue: '0',
+        summaryCopy: this.language === 'BM'
+          ? 'Log masuk untuk menanda buku destinasi, acara dan notis perjalanan.'
+          : 'Sign in to bookmark destinations, events, and travel notices to your account.',
+        primaryAction: this.language === 'BM' ? 'Log masuk' : 'Sign in',
+        items: [],
+      };
+    }
     const state = this.appStateService.getSnapshot();
     const savedNoticeIds = state.savedNoticeIds;
     const savedDestinationIds = state.savedDestinationIds ?? [];

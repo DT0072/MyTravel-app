@@ -406,10 +406,12 @@ export class Tab4Page implements OnDestroy {
       { id: 'accessibility', title: this.copy.menuAccessibility, description: this.copy.menuAccessibilityCopy, icon: 'accessibility-outline', action: 'view', target: 'accessibility' },
       { id: 'privacy', title: this.copy.menuPrivacy, description: this.copy.menuPrivacyCopy, icon: 'shield-outline', action: 'route', target: '/tabs/profile/privacy' },
       { id: 'help', title: this.copy.menuHelp, description: this.copy.menuHelpCopy, icon: 'help-circle-outline', action: 'route', target: '/tabs/profile/help' },
-      { id: 'admin', title: this.copy.menuAdmin, description: this.copy.menuAdminCopy, icon: 'shield-checkmark-outline', action: 'route', target: '/admin' },
     ];
     if (this.isAuthenticated) {
-      items.push({ id: 'signout', title: this.copy.menuSignOut, description: this.copy.menuSignOutCopy, icon: 'log-out-outline', action: 'signout', target: '' });
+      items.push(
+        { id: 'admin', title: this.copy.menuAdmin, description: this.copy.menuAdminCopy, icon: 'shield-checkmark-outline', action: 'route', target: '/admin' },
+        { id: 'signout', title: this.copy.menuSignOut, description: this.copy.menuSignOutCopy, icon: 'log-out-outline', action: 'signout', target: '' },
+      );
     } else {
       items.push({ id: 'signin', title: this.copy.menuSignIn, description: this.copy.menuSignInCopy, icon: 'log-in-outline', action: 'route', target: '/login' });
     }
@@ -1072,18 +1074,21 @@ export class Tab4Page implements OnDestroy {
     const isAuth = this.isAuthenticated;
     this.ecoPoints = isAuth
       ? Math.max(state.ecoPoints, this.currentUser?.ecoPoints ?? 0)
-      : state.ecoPoints;
-    this.transactions = state.transactions.map((transaction) => this.mapTransaction(transaction));
-    this.approvedContributionCount = state.contributions.filter((contribution) => contribution.status === 'Approved').length;
-    this.pendingContributionCount = state.contributions.filter((contribution) => contribution.status !== 'Approved').length;
-    this.journeyHistoryCount = state.journeyHistory.length;
-    this.journeyHistoryPoints = state.journeyHistory.reduce((total, journey) => total + journey.points, 0);
-    this.savedNoticeCount = state.savedNoticeIds.length;
-    this.savedTotalCount =
-      state.savedNoticeIds.length
-      + (state.savedDestinationIds?.length ?? 0)
-      + (state.savedEventIds?.length ?? 0);
-    this.redeemedRewardIds = state.redeemedRewardIds ?? [];
+      : 0;
+    this.transactions = isAuth ? state.transactions.map((transaction) => this.mapTransaction(transaction)) : [];
+    this.approvedContributionCount = isAuth ? state.contributions.filter((contribution) => contribution.status === 'Approved').length : 0;
+    this.pendingContributionCount = isAuth ? state.contributions.filter((contribution) => contribution.status !== 'Approved').length : 0;
+    this.journeyHistoryCount = isAuth ? state.journeyHistory.length : 0;
+    this.journeyHistoryPoints = isAuth ? state.journeyHistory.reduce((total, journey) => total + journey.points, 0) : 0;
+    this.savedNoticeCount = isAuth ? state.savedNoticeIds.length : 0;
+    this.savedTotalCount = isAuth
+      ? (
+        state.savedNoticeIds.length
+        + (state.savedDestinationIds?.length ?? 0)
+        + (state.savedEventIds?.length ?? 0)
+      )
+      : 0;
+    this.redeemedRewardIds = isAuth ? (state.redeemedRewardIds ?? []) : [];
     const passportData = this.loadPassportData();
     this.passportProviderConnected = passportData.connected;
     this.stamps = passportData.items;
@@ -1152,10 +1157,20 @@ export class Tab4Page implements OnDestroy {
     state: ReturnType<AppStateService['getSnapshot']>,
     unlockedStampCount: number,
   ): RewardsProgressData {
-    const progress = buildTravelProgress({
-      ...state,
-      ecoPoints: this.ecoPoints,
-    });
+    const progress = buildTravelProgress(
+      this.isAuthenticated
+        ? {
+            ...state,
+            ecoPoints: this.ecoPoints,
+          }
+        : {
+            ...state,
+            ecoPoints: 0,
+            journeyHistory: [],
+            contributions: [],
+            completedVerificationIds: [],
+          },
+    );
 
     return {
       connected: true,

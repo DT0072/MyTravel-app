@@ -35,8 +35,8 @@
         <small *ngIf="item.meta">{{ item.meta }}</small>
       </button>
       <section class="mt-card section-empty" *ngIf="content.items.length === 0">
-        <h2>{{ t(emptyTitle) }}</h2>
-        <p>{{ t(emptyCopy) }}</p>
+        <h2>{{ isGuestAccountSection ? (language === 'BM' ? 'Log masuk diperlukan' : 'Sign in required') : t(emptyTitle) }}</h2>
+        <p>{{ isGuestAccountSection ? (language === 'BM' ? 'Log masuk menggunakan butang di atas untuk melihat dan menyimpan aktiviti MyTravel anda.' : 'Sign in using the button above to save and view your MyTravel activity.') : t(emptyCopy) }}</p>
       </section>
     </section>
   </div>

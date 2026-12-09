@@ -102,8 +102,8 @@ const LOGIN_COPY = {
     BM: 'Langkah 2 · Pengesahan identiti rasmi',
   },
   proofSectionCopy: {
-    EN: 'To prevent fake registrations, verify your identity via MyDigital ID or upload your ID document before proceeding.',
-    BM: 'Bagi mengelakkan pendaftaran palsu, sahkan identiti anda melalui MyDigital ID atau muat naik dokumen pengenalan sebelum meneruskan.',
+    EN: 'To prevent fake registrations, verify your identity via MyDigital ID (Malaysian citizens), Immigration e-Gate (international travellers), or by uploading your ID document.',
+    BM: 'Bagi mengelakkan pendaftaran palsu, sahkan identiti anda melalui MyDigital ID (warganegara Malaysia), e-Gate Imigresen (pengembara antarabangsa), atau muat naik dokumen pengenalan anda.',
   },
   myDigitalIdBtn: { EN: 'Verify with MyDigital ID', BM: 'Sahkan dengan MyDigital ID' },
   passportGatewayBtn: { EN: 'Verify via Immigration e-Gate', BM: 'Sahkan melalui e-Gate Imigresen' },

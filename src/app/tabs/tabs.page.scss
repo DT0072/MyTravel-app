@@ -26,7 +26,59 @@ ion-tab-bar.tab-bar-hovered {
   -webkit-backdrop-filter: blur(28px) saturate(170%);
 }
 
+.mt-lens-svg {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tab-glass-lens {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 6px;
+  width: calc((100% - 12px) / 4);
+  border-radius: var(--mt-radius-pill);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(226, 240, 255, 0.28) 100%),
+    rgba(0, 122, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 2px 10px rgba(7, 84, 204, 0.1),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+  transition:
+    background 160ms ease,
+    box-shadow 180ms var(--mt-ease-apple),
+    border-color 160ms ease;
+}
+
+.tab-glass-lens.lifted {
+  z-index: 12;
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 70%),
+    radial-gradient(95% 55% at 50% 112%, rgba(56, 189, 248, 0.22) 0%, transparent 65%),
+    rgba(255, 255, 255, 0.03);
+  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(1.5px) saturate(240%) contrast(1.12) brightness(1.06);
+  backdrop-filter: url(#mt-tab-lens-refract) saturate(210%) contrast(1.08) brightness(1.05);
+  box-shadow:
+    0 12px 32px rgba(6, 25, 87, 0.26),
+    0 2px 8px rgba(7, 84, 204, 0.16),
+    inset 0 2px 2px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 3px rgba(0, 122, 255, 0.34),
+    inset 3px 0 5px rgba(56, 189, 248, 0.44),
+    inset -3px 0 5px rgba(168, 85, 247, 0.32),
+    0 0 0 0.75px rgba(0, 122, 255, 0.16);
+}
+
 ion-tab-button {
+  position: relative;
+  z-index: 2;
   --background: transparent;
   --background-focused: rgba(7, 84, 204, 0.08);
   --background-focused-opacity: 1;
@@ -42,8 +94,8 @@ ion-tab-button {
   align-items: center;
   justify-content: center;
   margin: 0 2px;
-  border-radius: 18px;
-  transition: background-color 0.18s ease, transform 0.18s ease, color 0.18s ease;
+  border-radius: var(--mt-radius-pill);
+  transition: background-color 0.18s ease, transform 0.22s var(--mt-ease-apple), color 0.18s ease;
 }
 
 ion-tab-button::part(native) {
@@ -58,6 +110,11 @@ ion-tab-button::part(native) {
 ion-tab-button ion-icon {
   font-size: 1.28rem;
   flex: 0 0 auto;
+  transition: transform 0.28s var(--mt-ease-apple);
+}
+
+ion-tab-button.tab-selected ion-icon {
+  transform: scale(1.08);
 }
 
 ion-tab-button ion-label {
@@ -72,8 +129,8 @@ ion-tab-button ion-label {
 }
 
 ion-tab-button.tab-selected {
-  background: rgba(0, 122, 255, 0.1);
-  box-shadow: inset 1px 1px #fff8;
+  background: transparent;
+  box-shadow: none;
 }
 
 ion-tab-button:focus-visible {

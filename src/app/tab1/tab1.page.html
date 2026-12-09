@@ -1,7 +1,13 @@
 <ion-content class="home-content" [fullscreen]="true">
   <!-- Presents the Discover dashboard and its travel shortcuts. -->
-  <div class="home-scroll-shell mt-tabbar-scroll-screen">
-    <section class="home-hero">
+  <div class="home-scroll-shell mt-tabbar-scroll-screen" [class.mt-tab-reenter]="tabReentering">
+    <section
+      class="home-hero"
+      (touchstart)="onHeroTouchStart($event)"
+      (touchend)="onHeroTouchEnd($event)"
+      (pointerdown)="onHeroPointerDown($event)"
+      (pointerup)="onHeroPointerUp($event)"
+    >
       <img
         class="hero-image"
         [src]="activeHeroDestination.image || 'assets/mytravel/timah-tasoh-hero.png'"
@@ -21,7 +27,7 @@
 
         <div class="welcome-copy mt-reveal">
           <h2>{{ t(copy.welcomeTitle) }}</h2>
-          <button class="identity-pill" type="button" (click)="isAuthenticated ? go('/tabs/tab4') : go('/login')">
+          <button appGlassPress class="identity-pill" type="button" (click)="isAuthenticated ? go('/tabs/tab4') : go('/login')">
             <span class="identity-mark">
               <ion-icon *ngIf="!isAuthenticated" aria-hidden="true" name="person-outline"></ion-icon>
               <strong *ngIf="isAuthenticated && currentUser">{{ currentUser.initials }}</strong>
@@ -47,6 +53,7 @@
           </button>
         </div>
         <button
+          appGlassPress
           class="destination-pill"
           type="button"
           [attr.aria-label]="destinationPillAriaLabel()"
@@ -69,6 +76,7 @@
           </div>
           <button
             *ngIf="heroDestinations.length > 1"
+            appGlassPress
             class="carousel-pause-btn"
             type="button"
             [attr.aria-label]="heroCarouselControlAriaLabel()"
@@ -154,13 +162,13 @@
         </button>
       </ng-template>
 
-      <button class="action-card verification-action" type="button" [attr.aria-label]="verificationCardAriaLabel()" (click)="openVerificationSheet()">
+      <button class="action-card verification-action mt-reveal" type="button" [attr.aria-label]="verificationCardAriaLabel()" (click)="openVerificationSheet()">
         <span class="action-icon"><ion-icon aria-hidden="true" name="scan-outline"></ion-icon></span>
         <span><b>{{ t(copy.verificationCardTitle) }}</b><small class="mt-multiline">{{ verificationCardSummary() }}</small></span>
         <em class="mt-multiline">{{ verificationCardBadge() }}</em>
       </button>
 
-      <button class="action-card mission-action" type="button" [attr.aria-label]="weeklyMissionAriaLabel()" (click)="go('/tabs/tab4', { view: 'challenges' })">
+      <button class="action-card mission-action mt-reveal" type="button" [attr.aria-label]="weeklyMissionAriaLabel()" (click)="go('/tabs/tab4', { view: 'challenges' })">
         <img class="mt-mascot-walk" src="assets/mytravel/wira-walk.png" [alt]="t(copy.wiraMascotAlt)">
         <span><b>{{ weeklyMissionTitleLabel }}</b><small class="mt-multiline">{{ weeklyMissionSummary() }}</small><i><u [style.width]="challengeProgressWidth"></u></i></span>
         <em class="mt-multiline">{{ weeklyMissionActionLabel }}</em>
@@ -176,7 +184,7 @@
           <button type="button" class="niche-view-all" (click)="openExploreForState(spotlightState)">{{ t(copy.spotlightViewAll) }}</button>
         </div>
 
-        <div class="state-filter-pills" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
+        <div appGlassSegments class="state-filter-pills" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
           <button
             *ngFor="let st of spotlightStates"
             type="button"
@@ -424,7 +432,7 @@
       <!-- Event / Activity / Webinar Detail View -->
       <ng-container *ngIf="selectedEvent; else eventsListView">
         <div class="sheet-detail-nav">
-          <button type="button" class="sheet-back-pill" (click)="backToEventsList()">
+          <button appGlassPress type="button" class="sheet-back-pill" (click)="backToEventsList()">
             <ion-icon aria-hidden="true" name="arrow-back"></ion-icon>
             <span>{{ t(copy.backToEvents) }}</span>
           </button>
@@ -516,7 +524,7 @@
       <ng-template #eventsListView>
         <p class="sheet-kicker">{{ t(copy.eventsKicker) }}</p>
         <h2>{{ t(copy.eventsTitle) }}</h2>
-        <div class="explore-filters events-subtabs" role="tablist">
+        <div appGlassSegments class="explore-filters events-subtabs" role="tablist">
           <button type="button" [class.active]="eventsFilterTab === 'all'" (click)="eventsFilterTab = 'all'">{{ t(copy.eventsTabAll) }}</button>
           <button type="button" [class.active]="eventsFilterTab === 'events'" (click)="eventsFilterTab = 'events'">{{ t(copy.eventsTabProgrammes) }}</button>
           <button type="button" [class.active]="eventsFilterTab === 'webinars'" (click)="eventsFilterTab = 'webinars'">{{ t(copy.eventsTabWebinars) }}</button>
@@ -581,7 +589,7 @@
       <!-- Destination Detail View -->
       <ng-container *ngIf="selectedDestination; else destinationsListView">
         <div class="sheet-detail-nav">
-          <button type="button" class="sheet-back-pill" (click)="backToDestinationsList()">
+          <button appGlassPress type="button" class="sheet-back-pill" (click)="backToDestinationsList()">
             <ion-icon aria-hidden="true" name="arrow-back"></ion-icon>
             <span>{{ t(copy.backToDestinations) }}</span>
           </button>
@@ -762,7 +770,7 @@
           <input type="search" [(ngModel)]="exploreSearchQuery" [placeholder]="t(copy.exploreSearchPlaceholder)">
         </div>
 
-        <div class="explore-filters explore-state-filters" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
+        <div appGlassSegments class="explore-filters explore-state-filters" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
           <button
             *ngFor="let st of exploreStates"
             type="button"
@@ -773,7 +781,7 @@
           </button>
         </div>
 
-        <div class="explore-filters" role="tablist">
+        <div appGlassSegments class="explore-filters" role="tablist">
           <button type="button" [class.active]="exploreCategory === 'all'" (click)="exploreCategory = 'all'">{{ t(copy.exploreFilterAll) }}</button>
           <button type="button" [class.active]="exploreCategory === 'heritage'" (click)="exploreCategory = 'heritage'">{{ t(copy.exploreFilterHeritage) }}</button>
           <button type="button" [class.active]="exploreCategory === 'nature'" (click)="exploreCategory = 'nature'">{{ t(copy.exploreFilterNature) }}</button>
@@ -917,7 +925,7 @@
       <!-- News Article Reader View -->
       <ng-container *ngIf="selectedNews; else newsListView">
         <div class="sheet-detail-nav">
-          <button type="button" class="sheet-back-pill" (click)="backToNewsList()">
+          <button appGlassPress type="button" class="sheet-back-pill" (click)="backToNewsList()">
             <ion-icon aria-hidden="true" name="arrow-back"></ion-icon>
             <span>{{ t(copy.backToNews) }}</span>
           </button>
@@ -966,13 +974,13 @@
       <ng-template #newsListView>
         <p class="sheet-kicker">{{ t(copy.newsSheetKicker) }}</p>
         <h2>{{ t(copy.newsSheetTitle) }}</h2>
-        <div class="explore-filters events-subtabs" role="tablist">
+        <div appGlassSegments class="explore-filters events-subtabs" role="tablist">
           <button type="button" [class.active]="newsFilterTab === 'all'" (click)="newsFilterTab = 'all'">{{ t(copy.newsTabAll) }}</button>
           <button type="button" [class.active]="newsFilterTab === 'media'" (click)="newsFilterTab = 'media'">{{ t(copy.newsTabMedia) }}</button>
           <button type="button" [class.active]="newsFilterTab === 'trade'" (click)="newsFilterTab = 'trade'">{{ t(copy.newsTabTrade) }}</button>
           <button type="button" [class.active]="newsFilterTab === 'publication'" (click)="newsFilterTab = 'publication'">{{ t(copy.newsTabPublications) }}</button>
         </div>
-        <div class="news-month-pills" role="group" [attr.aria-label]="language === 'BM' ? 'Tapis berita mengikut bulan' : 'Filter news by month'">
+        <div appGlassSegments class="news-month-pills" role="group" [attr.aria-label]="language === 'BM' ? 'Tapis berita mengikut bulan' : 'Filter news by month'">
           <button type="button" [class.active]="newsMonthFilter === 'all'" (click)="newsMonthFilter = 'all'">{{ t(copy.newsMonthAll) }}</button>
           <button
             *ngFor="let m of newsMonths"

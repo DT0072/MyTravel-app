@@ -6,10 +6,33 @@
 @import "@ionic/angular/css/padding.css";
 @import "@ionic/angular/css/flex-utils.css";
 
-/* WCAG 2.5.8 Level AA Minimum Target Size (24x24 CSS px) */
-:where(button, ion-button, a[href]) {
+/* WCAG 2.5.8 Level AA Minimum Target Size (24x24 CSS px) + iOS 0ms tap responsiveness */
+html, body {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+:where(button, ion-button, ion-tab-button, a[href], [role="button"]) {
   min-inline-size: 24px;
   min-block-size: 24px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.mt-reduce-motion) .mt-tap-active:not(.mt-glass-press):not(ion-tab-button) {
+    transform: scale(0.965) !important;
+    transition: transform 110ms cubic-bezier(0.32, 0.72, 0, 1) !important;
+  }
+}
+
+.state-spotlight-section,
+.home-trails-section,
+.niche-showcase,
+.home-events-strip,
+.home-news-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
 }
 
 :root {
@@ -210,6 +233,7 @@ ion-content::part(scroll)::-webkit-scrollbar {
 
 .home-hero {
   height: calc(350px + env(safe-area-inset-top)) !important;
+  touch-action: pan-y;
 }
 
 .mt-topbar {
@@ -328,10 +352,9 @@ ion-content::part(scroll)::-webkit-scrollbar {
 .mt-card {
   border: 1px solid rgba(212, 223, 239, 0.85);
   border-radius: var(--mt-radius-card);
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 10px rgba(6, 25, 87, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  contain: layout style;
 }
 
 .empty-data-card,
@@ -393,28 +416,24 @@ ion-content::part(scroll)::-webkit-scrollbar {
   color: #fff;
   background-color: var(--mt-red);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(0, 0, 0, 0.04) 100%);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
   font-size: calc(13.5px * var(--mt-text-scale));
   font-weight: 600;
   letter-spacing: -0.016em;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.44), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+  box-shadow: 0 4px 14px rgba(244, 7, 25, 0.22), inset 0 1px 0.5px rgba(255, 255, 255, 0.44), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
 }
 
 .mt-secondary {
   min-height: 44px;
   padding: 11px 22px;
   border: 1px solid rgba(6, 25, 87, 0.22);
-  background-color: rgba(255, 255, 255, 0.68);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(240, 247, 255, 0.52) 100%);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background-color: rgba(255, 255, 255, 0.92);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 247, 255, 0.84) 100%);
   color: var(--mt-navy);
   border-radius: var(--mt-radius-pill);
   font-size: calc(13.5px * var(--mt-text-scale));
   font-weight: 600;
   letter-spacing: -0.016em;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(6, 25, 87, 0.06);
+  box-shadow: 0 2px 8px rgba(6, 25, 87, 0.06), inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(6, 25, 87, 0.06);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -448,10 +467,8 @@ ion-content::part(scroll)::-webkit-scrollbar {
 }
 
 .mt-back {
-  border: 1px solid rgba(255, 255, 255, 0.68);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(238, 246, 255, 0.56) 100%);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(212, 223, 239, 0.9);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 246, 255, 0.88) 100%);
   color: var(--mt-navy);
   width: 44px;
   height: 44px;
@@ -460,7 +477,7 @@ ion-content::part(scroll)::-webkit-scrollbar {
   font-size: 20px;
   display: inline-grid;
   place-items: center;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(6, 25, 87, 0.08);
+  box-shadow: 0 2px 8px rgba(6, 25, 87, 0.08), inset 0 1px 0.5px rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(6, 25, 87, 0.08);
   transition-property: transform, background-color, border-color, color;
   transition-duration: 0.24s;
   transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
@@ -557,21 +574,44 @@ ion-content::part(scroll)::-webkit-scrollbar {
     border-color 160ms ease;
 }
 
+.mt-glass-segments.mt-segment-lifted {
+  overflow: visible !important;
+}
+
 .mt-segment-glass-lens.lifted {
   z-index: 6;
   background:
-    radial-gradient(120% 70% at 50% -10%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 70%),
-    radial-gradient(95% 55% at 50% 112%, rgba(56, 189, 248, 0.2) 0%, transparent 65%),
-    rgba(255, 255, 255, 0.03);
-  border: 1.5px solid rgba(255, 255, 255, 0.88);
-  -webkit-backdrop-filter: blur(1.5px) saturate(230%) contrast(1.1) brightness(1.06);
-  backdrop-filter: url(#mt-tab-lens-refract) saturate(200%) contrast(1.06) brightness(1.05);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 26%, rgba(255, 255, 255, 0) 76%, rgba(255, 255, 255, 0.14) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(0.35px) saturate(195%) contrast(1.12) brightness(1.03);
+  backdrop-filter: url(#mt-tab-lens-refract) saturate(195%) contrast(1.1) brightness(1.03);
   box-shadow:
-    0 8px 22px rgba(6, 25, 87, 0.2),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96),
-    inset 0 -1.5px 2.5px rgba(0, 122, 255, 0.32),
-    inset 2.5px 0 4px rgba(56, 189, 248, 0.4),
-    inset -2.5px 0 4px rgba(168, 85, 247, 0.28);
+    0 8px 22px rgba(6, 25, 87, 0.16),
+    0 1px 3px rgba(6, 25, 87, 0.12),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1.5px 1.5px rgba(6, 25, 87, 0.14),
+    inset 1.5px 0 2px rgba(255, 255, 255, 0.62),
+    inset -1.5px 0 2px rgba(255, 255, 255, 0.62);
+}
+
+.mt-segment-glass-lens.lifted::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 14%;
+  right: 14%;
+  height: 28%;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.mt-glass-segments.mt-segment-lifted > .active,
+.mt-glass-segments.mt-segment-lifted > .selected,
+.mt-glass-segments.mt-segment-lifted > [aria-selected="true"],
+.mt-glass-segments.mt-segment-lifted > [aria-pressed="true"],
+.mt-glass-segments.mt-segment-lifted > [aria-checked="true"] {
+  transform: scale(1.06);
 }
 
 @media (min-width: 700px) {
@@ -695,11 +735,11 @@ ion-tab-bar {
   min-height: var(--mt-floating-tabbar-height) !important;
   border-radius: var(--mt-radius-pill) !important;
   z-index: 99999 !important;
-  overflow: hidden !important;
+  overflow: visible !important;
   padding: 5px 6px 6px !important;
-  background: rgba(255, 255, 255, 0.72) !important;
-  backdrop-filter: blur(28px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(170%) !important;
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.35) !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 8px 20px rgba(0, 0, 0, 0.12), 0 20px 44px rgba(0, 0, 0, 0.08), inset 1px 1px #fff8, inset 0 -1.5px 0 rgba(0, 0, 0, 0.04) !important;
   transition: box-shadow 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94), background 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94), transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
@@ -898,7 +938,6 @@ input, select, textarea, button { min-width: 0; }
   .mt-topbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .mt-wordmark { font-size: clamp(17px, calc((16px + 1vw) * var(--mt-text-scale)), 20px); }
   .mt-card { border-radius: clamp(17px, 5vw, 22px); }
-  .stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }
 
 @media (max-width: 359px) {
@@ -955,7 +994,6 @@ input, select, textarea, button { min-width: 0; }
   }
   .home-body { padding-inline: clamp(20px, 4vw, 34px) !important; }
   .quick-grid { gap: clamp(10px, 2vw, 18px) !important; }
-  .stamp-grid { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
   .profile-screen .settings-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; }
   .profile-screen .settings-list h2 { grid-column: 1 / -1; }
   .settings-list button { min-height: 44px !important; }
@@ -1110,7 +1148,6 @@ input, select, textarea, button { min-width: 0; }
   .profile-section-screen .section-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
   .profile-section-screen .section-list .section-empty { grid-column: 1 / -1; }
   .stat-grid { gap: 16px !important; }
-  .stamp-grid { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
   .settings-list button { min-height: 48px !important; }
   .settings-list b { font-size: 13px !important; }
   .settings-list small { font-size: 11.5px !important; }

@@ -9,8 +9,9 @@
   width: 0 !important;
   height: 0 !important;
 }
-.profile-card { min-height: 90px; display: flex; align-items: center; gap: 16px; padding: 18px; transition: transform .2s var(--mt-ease-press), background-color .2s ease; }
-.profile-card.unauthenticated { cursor: pointer; background: linear-gradient(135deg, #f7faff, #ffffff); border-color: #d8e5f8; }
+.profile-card { width: 100%; min-height: 90px; display: flex; align-items: center; gap: 16px; padding: 18px; text-align: left; color: var(--mt-ink); transition: transform .2s var(--mt-ease-press), background-color .2s ease; }
+.profile-card.unauthenticated { cursor: pointer; background: linear-gradient(135deg, #f7faff, #ffffff); border-color: #d8e5f8; touch-action: manipulation; }
+.profile-card.unauthenticated > * { pointer-events: none; }
 .profile-card-content { flex: 1; }
 .profile-title-row { display: flex; align-items: center; justify-content: space-between; }
 .profile-title-row ion-icon { font-size: 18px; color: var(--mt-blue); }
@@ -67,23 +68,38 @@
 .passport-progress .mt-progress { margin-top: 8px; }
 .passport-progress button { padding: 0 8px; border: 0; background: transparent; color: var(--mt-blue); font-weight: 600; white-space: nowrap; }
 .passport-progress button:hover { text-decoration: underline; text-underline-offset: .16em; }
-.stamp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
-.stamp-grid button { position: relative; min-height: 88px; border: 1px solid var(--mt-line); border-radius: 20px; color: var(--mt-navy); background: white; transition: transform .2s var(--mt-ease-press), border-color .2s ease, background-color .2s ease; }
-.stamp-grid button.selected { border-color: var(--mt-blue); background: #f4f9ff; box-shadow: 0 0 0 2px rgba(7, 84, 204, 0.14); }
-.stamp-grid span { width: 48px; height: 48px; display: grid; place-items: center; margin: 0 auto 3px; }
-.stamp-grid span img { width: 48px; height: 48px; object-fit: contain; }
-.stamp-grid i { position: absolute; right: 6px; top: 6px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; color: white; background: var(--mt-green); }
-.stamp-feature { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 12px; padding: 18px; margin-top: 12px; }
-.stamp-feature > div > span { float: left; width: 68px; height: 68px; display: grid; place-items: center; margin-right: 12px; }
-.stamp-feature > div > span img { width: 68px; height: 68px; object-fit: contain; }
-.stamp-feature b { display: inline-block; margin: 4px 0; padding: 4px 10px; border-radius: var(--mt-radius-pill); color: var(--mt-blue); background: #e6f0ff; font-weight: 600; }
-.stamp-feature p { color: var(--mt-muted); }
-.stamp-feature > img { width: 106px; height: 80px; object-fit: cover; border-radius: 18px; }
+.passport-group-heading { margin: 16px 0 10px; color: var(--mt-navy); font-weight: 700; }
+.stamp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.stamp-grid button { position: relative; min-height: 102px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 12px 6px 10px; border: 1px solid #e6edf7; border-radius: 14px; color: var(--mt-navy); background: #ffffff; box-shadow: 0 1px 3px rgba(6, 25, 87, 0.04); transition: transform .2s var(--mt-ease-press), border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+.stamp-grid button.selected { border-color: var(--mt-blue); background: #f5f9ff; box-shadow: 0 0 0 2px rgba(7, 84, 204, 0.14); }
+.stamp-grid .stamp-seal-slot { width: 54px; height: 54px; display: grid; place-items: center; flex-shrink: 0; }
+.stamp-grid small { display: block; width: 100%; text-align: center; font-weight: 600; line-height: 1.24; color: var(--mt-navy); overflow-wrap: break-word; }
+.stamp-grid i { position: absolute; right: 6px; top: 6px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 10.5px; font-weight: 700; color: #ffffff; background: var(--mt-green); box-shadow: 0 1px 3px rgba(18, 117, 62, 0.28); }
+.passport-seal-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.stamp-feature { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 14px; padding: 18px; margin: 14px 0 6px; border: 1px solid #e3ecf7; border-radius: 16px; background: #f5f8fd; box-shadow: 0 2px 10px rgba(6, 25, 87, 0.04); }
+.stamp-feature-seal { width: 74px; height: 74px; display: grid; place-items: center; flex-shrink: 0; }
+.stamp-feature-body { min-width: 0; }
+.stamp-feature-body h2 { margin: 0; color: var(--mt-navy); font-weight: 700; }
+.stamp-feature-body b { display: inline-block; margin: 6px 0 8px; padding: 4px 10px; border-radius: var(--mt-radius-pill); color: var(--mt-blue); background: #e6f0ff; font-weight: 600; }
+.stamp-feature-body p { margin: 0; color: var(--mt-muted); line-height: 1.46; }
+.stamp-earned-date { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--mt-muted); font-size: calc(11.5px * var(--mt-text-scale)); font-weight: 500; }
+.stamp-earned-date ion-icon { font-size: 14px; color: #6c7d99; flex-shrink: 0; }
+.stamp-feature-body .passport-explore-state-link { display: inline-flex; align-items: center; margin-top: 8px; }
+.stamp-feature-photo { grid-column: 1 / -1; width: 100%; height: 138px; object-fit: cover; border-radius: 12px; background: #e6eef9; }
+@media (min-width: 420px) {
+  .stamp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 560px) {
+  .stamp-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .stamp-grid button { min-height: 112px; padding: 14px 8px 12px; }
+  .stamp-grid .stamp-seal-slot { width: 60px; height: 60px; }
+  .stamp-feature { grid-template-columns: 88px minmax(0, 1fr) 176px; gap: 18px; padding: 20px; }
+  .stamp-feature-seal { width: 88px; height: 88px; }
+  .stamp-feature-photo { grid-column: auto; width: 176px; height: 114px; }
+}
 .stamp-action-row { margin-top: 10px; }
 .unlock-stamp-btn { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: 0; border-radius: var(--mt-radius-pill); color: white; background: linear-gradient(135deg, var(--mt-navy), #0754cc); font-size: calc(11.5px * var(--mt-text-scale)); font-weight: 600; cursor: pointer; box-shadow: none; transition: transform .2s var(--mt-ease-press), filter .2s ease; }
 .unlock-stamp-btn ion-icon { font-size: 14px; }
-.stamp-collected-badge { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 5px 12px; border-radius: var(--mt-radius-pill); color: var(--mt-green); background: #eafaf1; font-size: calc(11px * var(--mt-text-scale)); font-weight: 600; }
-.stamp-collected-badge ion-icon { font-size: 14px; }
 
 .guide-card { display: flex; align-items: center; gap: 12px; padding: 14px 18px; margin-top: 12px; }
 .guide-card img { width: 50px; height: 58px; object-fit: contain; }

@@ -7,6 +7,7 @@ import {
   AccessibilityPreferencesService,
   AppLanguage,
 } from '../services/accessibility-preferences.service';
+import { triggerGlassHaptic } from '../shared/utils/haptics';
 import { createPillDisplacementDataUrl } from '../shared/utils/liquid-lens-map';
 import { SpringController, createSpring } from '../shared/utils/spring-physics';
 
@@ -55,6 +56,7 @@ export class TabsPage implements AfterViewInit, OnDestroy {
   private liftTimer: ReturnType<typeof setTimeout> | null = null;
   private dragPointerId: number | null = null;
   private downClientX = 0;
+  private lastDragIndex = -1;
   private dragMoved = false;
   private hasInitializedTabs = false;
   private currentPos = 0;
@@ -105,11 +107,12 @@ export class TabsPage implements AfterViewInit, OnDestroy {
         this.currentPos = pos;
         const el = this.tabLensRef?.nativeElement;
         if (!el) return;
-        const liftScaleX = this.isLensLifted ? 1.14 : 1;
-        const liftScaleY = this.isLensLifted ? 1.24 : 1;
+        const liftScaleX = this.isLensLifted ? 1.15 : 1;
+        const liftScaleY = this.isLensLifted ? 1.26 : 1;
         const stretch = 1 + Math.min(Math.abs(velocity) * 0.028, 0.18);
         const squash = 1 / Math.sqrt(stretch);
         el.style.transform = `translate3d(${(pos * 100).toFixed(3)}%, 0, 0) scale(${(liftScaleX * stretch).toFixed(4)}, ${(liftScaleY * squash).toFixed(4)})`;
+        this.updateTabOpticalMagnification(pos);
       });
       this.lensSpring.set(this.activeTabIndex, true);
 
@@ -206,10 +209,32 @@ export class TabsPage implements AfterViewInit, OnDestroy {
     bar?.classList.toggle('lens-lifted', lifted);
     lens?.classList.toggle('lifted', lifted);
     if (lens) {
-      const liftScaleX = lifted ? 1.14 : 1;
-      const liftScaleY = lifted ? 1.24 : 1;
+      const liftScaleX = lifted ? 1.15 : 1;
+      const liftScaleY = lifted ? 1.26 : 1;
       lens.style.transform = `translate3d(${(this.currentPos * 100).toFixed(3)}%, 0, 0) scale(${liftScaleX}, ${liftScaleY})`;
     }
+    this.updateTabOpticalMagnification(this.currentPos);
+  }
+
+  private updateTabOpticalMagnification(pos: number): void {
+    const bar = this.tabBarRef?.nativeElement;
+    if (!bar) return;
+    const buttons = bar.querySelectorAll('ion-tab-button');
+    buttons.forEach((btn, idx) => {
+      const el = btn as HTMLElement;
+      if (!this.isLensLifted) {
+        el.style.removeProperty('transform');
+        return;
+      }
+      const dist = Math.abs(idx - pos);
+      if (dist < 0.85) {
+        const proximity = 1 - dist / 0.85;
+        const mag = 1 + proximity * 0.14;
+        el.style.transform = `scale(${mag.toFixed(3)})`;
+      } else {
+        el.style.removeProperty('transform');
+      }
+    });
   }
 
   private triggerLensPulse(): void {
@@ -249,6 +274,8 @@ export class TabsPage implements AfterViewInit, OnDestroy {
     this.syncLensFilterGeometry();
     this.setLensLiftedState(true);
     const tappedIndex = Math.max(0, Math.min(3, Math.round(this.pointerToTabFloat(event))));
+    this.lastDragIndex = tappedIndex;
+    triggerGlassHaptic('light');
     this.lensSpring?.set(tappedIndex);
   }
 
@@ -259,6 +286,11 @@ export class TabsPage implements AfterViewInit, OnDestroy {
     }
     this.dragMoved = true;
     const targetFloat = this.pointerToTabFloat(event);
+    const hoveredIdx = Math.max(0, Math.min(3, Math.round(targetFloat)));
+    if (hoveredIdx !== this.lastDragIndex) {
+      this.lastDragIndex = hoveredIdx;
+      triggerGlassHaptic('selection');
+    }
     this.lensSpring?.set(targetFloat);
   }
 

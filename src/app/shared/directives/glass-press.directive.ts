@@ -1,4 +1,5 @@
 import { Directive, ElementRef, HostBinding, Input, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
+import { triggerGlassHaptic } from '../utils/haptics';
 
 /**
  * Interactive Liquid Glass press-physics directive.
@@ -107,6 +108,7 @@ export class GlassPressDirective implements OnInit, OnDestroy {
     this.startY = event.clientY;
     const el = this.elRef.nativeElement;
     el.setAttribute('data-glass-pressed', 'true');
+    triggerGlassHaptic('light');
     this.updatePointerHighlight(event);
 
     if (this.shouldAnimateSpatialStretch()) {

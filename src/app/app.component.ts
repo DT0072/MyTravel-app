@@ -2,6 +2,7 @@ import { Component, NgZone, OnDestroy, inject } from '@angular/core';
 import { environment } from '../environments/environment';
 import { AccessibilityPreferencesService } from './services/accessibility-preferences.service';
 import { AppStateService } from './services/app-state.service';
+import { triggerGlassHaptic } from './shared/utils/haptics';
 
 @Component({
   selector: 'app-root',
@@ -15,6 +16,59 @@ export class AppComponent implements OnDestroy {
   private readonly ngZone = inject(NgZone);
 
   isOffline = typeof navigator !== 'undefined' ? !navigator.onLine : false;
+  private activeTapEl: HTMLElement | null = null;
+  private activeTapTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly onGlobalPointerDown = (event: PointerEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    const interactive = target.closest(
+      'button, [role="button"], ion-button, a[href], [role="radiogroup"] label',
+    ) as HTMLElement | null;
+    if (!interactive) return;
+    if ((interactive as HTMLButtonElement).disabled || interactive.getAttribute('aria-disabled') === 'true') {
+      return;
+    }
+
+    // Clear previous tap state if any
+    this.clearActiveTap();
+    this.activeTapEl = interactive;
+    interactive.classList.add('mt-tap-active');
+
+    // Avoid double-firing haptics on controls that already trigger tailored haptics
+    const hasDedicatedHaptic =
+      interactive.classList.contains('mt-glass-press')
+      || Boolean(interactive.closest('.mt-glass-segments, ion-tab-bar'));
+    if (!hasDedicatedHaptic) {
+      triggerGlassHaptic('light');
+    }
+
+    this.activeTapTimer = setTimeout(() => {
+      this.clearActiveTap();
+    }, 240);
+  };
+
+  private readonly onGlobalPointerRelease = () => {
+    if (!this.activeTapEl) return;
+    const el = this.activeTapEl;
+    setTimeout(() => {
+      el.classList.remove('mt-tap-active');
+      if (this.activeTapEl === el) {
+        this.activeTapEl = null;
+      }
+    }, 90);
+  };
+
+  private clearActiveTap(): void {
+    if (this.activeTapTimer) {
+      clearTimeout(this.activeTapTimer);
+      this.activeTapTimer = null;
+    }
+    if (this.activeTapEl) {
+      this.activeTapEl.classList.remove('mt-tap-active');
+      this.activeTapEl = null;
+    }
+  }
 
   private readonly onOffline = () => {
     this.ngZone.run(() => {
@@ -34,6 +88,11 @@ export class AppComponent implements OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('offline', this.onOffline);
       window.addEventListener('online', this.onOnline);
+      this.ngZone.runOutsideAngular(() => {
+        document.addEventListener('pointerdown', this.onGlobalPointerDown, { passive: true });
+        window.addEventListener('pointerup', this.onGlobalPointerRelease, { passive: true });
+        window.addEventListener('pointercancel', this.onGlobalPointerRelease, { passive: true });
+      });
       if (environment.production && 'serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           void navigator.serviceWorker.register('/mytravel-sw.js').catch(() => {
@@ -52,9 +111,13 @@ export class AppComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.clearActiveTap();
     if (typeof window !== 'undefined') {
       window.removeEventListener('offline', this.onOffline);
       window.removeEventListener('online', this.onOnline);
+      document.removeEventListener('pointerdown', this.onGlobalPointerDown);
+      window.removeEventListener('pointerup', this.onGlobalPointerRelease);
+      window.removeEventListener('pointercancel', this.onGlobalPointerRelease);
     }
   }
 }

@@ -26,7 +26,7 @@ const OPTION_UNITS = 80;
 const OPTICS = (OPTION_UNITS * 1.35) / 120;
 const TRAVEL_W = 0.14;
 const TRAVEL_H = 0.42;
-const HOLD_MS = 60;
+const HOLD_MS = 45;
 const GRACE_MS = 80;
 
 type Box = { x: number; y: number; w: number; h: number; r: number | null };
@@ -330,11 +330,12 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
     let attached = false;
 
     const prevTouchAction = root.style.touchAction;
+    const prevUserSelect = root.style.userSelect;
+    const prevWebkitUserSelect = (root.style as CSSStyleDeclaration & { webkitUserSelect?: string }).webkitUserSelect ?? '';
 
     const attachView = () => {
       if (attached) return;
       attached = true;
-      root.dataset['glassMoving'] = '';
       view.dirty = true;
       engine.add(view);
     };
@@ -450,9 +451,15 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
         const attr = root.getAttribute('aria-orientation') ?? root.getAttribute('data-orientation');
         vertical = attr === 'vertical' || attr === 'horizontal' ? attr === 'vertical' : isColumn(options());
       }
+      const scrollable = isHorizontallyScrollable();
+      root.toggleAttribute('data-glass-scrollable', scrollable);
       // Prevent iOS WKWebView from cancelling horizontal drag gestures with pointercancel
-      if (!isHorizontallyScrollable()) {
+      if (!scrollable) {
         root.style.touchAction = vertical ? 'pan-x' : 'none';
+        root.style.userSelect = 'none';
+        (root.style as CSSStyleDeclaration & { webkitUserSelect?: string }).webkitUserSelect = 'none';
+      } else {
+        root.style.touchAction = prevTouchAction || 'pan-x pan-y';
       }
     };
 
@@ -500,9 +507,16 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
     };
 
     let wasTraveling = false;
-    const start = () => {
-      if (active || !target) return;
+    const start = (sliding = false) => {
+      if (active || !target) {
+        if (active && sliding) press.x = Math.max(press.x, 0.72);
+        return;
+      }
       place(target);
+      if (sliding) {
+        press.x = 0.72;
+        press.v = 2.5;
+      }
       active = true;
       attachView();
     };
@@ -572,6 +586,10 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
         const padTop = Math.round(tall * 0.48 + 10);
         const padBottom = Math.round(tall * 1.15 + 12);
         const box = root.getBoundingClientRect();
+        const viewW = root.clientWidth || root.offsetWidth;
+        const viewH = root.clientHeight || root.offsetHeight;
+        const sl = root.scrollLeft || 0;
+        const stScroll = root.scrollTop || 0;
         const unit = (mh.x / OPTION_UNITS) * s;
         const swell = 1 + TRAVEL_H * p;
         const hx = (mw.x / 2) * (1 + TRAVEL_W * p) * s;
@@ -581,10 +599,10 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
         const radius = pill ? 999 : Math.min(mr.x * swell * s, hx, hy);
 
         return {
-          left: -padX,
-          top: -padTop,
-          width: root.offsetWidth + 2 * padX,
-          height: root.offsetHeight + padTop + padBottom,
+          left: sl - padX,
+          top: stScroll - padTop,
+          width: viewW + 2 * padX,
+          height: viewH + padTop + padBottom,
           unit,
           cx: padX + mx.x,
           cy: padTop + my.x,
@@ -666,19 +684,25 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       const hl = root.querySelector<HTMLElement>('[data-glass-highlight], .tab-glass-lens, .mt-segment-glass-lens');
       const hlBg = hl ? getComputedStyle(hl).backgroundColor : 'rgba(255, 255, 255, 0.92)';
       const c = elBg[3] >= 0.65 ? elBg : engine.resolveColor(hlBg);
-      // Never strip low alpha into a 100% opaque saturated color (#007AFF); blend alpha over icy white glass unless the option itself has a solid dark/accent pill fill
-      const iceGlass: Rgb = [0.95, 0.98, 1];
-      color = c[3] >= 0.65 ? [c[0], c[1], c[2]] : mixRgb(iceGlass, [c[0], c[1], c[2]], clamp(c[3] * 1.4, 0, 0.22));
+      const elLum = luminance(elBg);
+      // Keep the traveling WebGL2 lens pure crystal-clear iOS 26 icy glass even when resting CSS pills use dark navy fills
+      const iceGlass: Rgb = [0.96, 0.985, 1];
+      color = elBg[3] >= 0.65 && elLum < 0.25 ? iceGlass : mixRgb(iceGlass, [c[0], c[1], c[2]], clamp(c[3] * 1.2, 0, 0.18));
       if (!active) {
-        const selColor = st.getPropertyValue('--color-selected').trim() || st.color;
-        selectedColor = selColor || '#007aff';
         const otherOpt = getOptionElements().find((opt) => opt !== el);
         if (otherOpt) {
           const ost = getComputedStyle(otherOpt);
           unselectedColor = ost.getPropertyValue('--color').trim() || ost.color || '#3b4f70';
         }
+        const rawSelColor = st.getPropertyValue('--color-selected').trim() || st.color || '#007aff';
+        const selRgba = engine.resolveColor(rawSelColor);
+        // When a dark navy pill uses white text at rest, refract crisp royal blue/navy inside the crystal-clear lifted lens
+        selectedColor = luminance(selRgba) > 0.78 && luminance(track) > 0.5 ? '#0754cc' : rawSelColor;
       }
-      const r = cornerOf(hl ?? el, b.width, b.height);
+      const ownR = Math.max(cornerOf(el, b.width, b.height), hl ? cornerOf(hl, b.width, b.height) : 0);
+      const rootR = cornerOf(root, a.width, a.height);
+      const rootIsPill = rootR >= Math.min(a.width, a.height) / 2 - 1;
+      const r = ownR > 0 ? ownR : rootIsPill ? Math.min(b.width, b.height) / 2 : 0;
       const w = b.width;
       const h = b.height;
       return {
@@ -713,7 +737,7 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
         return;
       }
       selectedColor = keepColor;
-      start();
+      start(true);
       target = next;
       engine.wake();
     };
@@ -723,6 +747,9 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
     let downX = 0;
     let downY = 0;
     let moved = false;
+    let downOption: HTMLElement | null = null;
+    let suppressClickTarget: HTMLElement | null = null;
+    let suppressClickTimer = 0;
     const localX = (e: PointerEvent) => e.clientX - root.getBoundingClientRect().left;
     const localY = (e: PointerEvent) => e.clientY - root.getBoundingClientRect().top;
 
@@ -758,7 +785,7 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       if (e.pointerId !== finger) return;
       const x = localX(e);
       const y = localY(e);
-      if (!moved && Math.abs(vertical ? y - downY : x - downX) < 4) return;
+      if (!moved && Math.abs(vertical ? y - downY : x - downX) < 3) return;
       moved = true;
       if (vertical) dragY = y;
       else dragX = x;
@@ -781,10 +808,23 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       clearTimeout(holdTimer);
       holdTimer = 0;
       pressed = false;
+      const originOpt = downOption;
+      downOption = null;
       if (moved && (dragX !== null || dragY !== null) && e.type === 'pointerup') {
         const near = nearest(dragX ?? mx.x, dragY ?? my.x);
         if (near && !isSelectedOption(near.el)) {
           apart = false;
+          if (target) {
+            target = { x: near.x, y: near.y, w: near.w, h: near.h, r: target.r };
+          }
+          lastSelectedEl = near.el;
+          if (originOpt && originOpt !== near.el) {
+            suppressClickTarget = originOpt;
+            clearTimeout(suppressClickTimer);
+            suppressClickTimer = window.setTimeout(() => {
+              suppressClickTarget = null;
+            }, 120);
+          }
           this.ngZone.run(() => {
             near.el.click();
           });
@@ -815,6 +855,7 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       pressed = true;
       finger = e.pointerId;
       moved = false;
+      downOption = option;
       downX = localX(e);
       downY = localY(e);
       lastDragEl = option;
@@ -823,7 +864,7 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       if (other) {
         holdTimer = window.setTimeout(appear, HOLD_MS);
       } else {
-        start();
+        start(false);
       }
       window.addEventListener('pointermove', onMove, { passive: true });
       window.addEventListener('pointerup', onUp, { passive: true });
@@ -831,11 +872,38 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       engine.wake();
     };
 
+    const onTouchMove = (e: TouchEvent) => {
+      if (finger === -1 || isHorizontallyScrollable()) return;
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const onCaptureClick = (e: MouseEvent) => {
+      if (!suppressClickTarget) return;
+      if (e.target instanceof Node && suppressClickTarget.contains(e.target)) {
+        suppressClickTarget = null;
+        clearTimeout(suppressClickTimer);
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    const onRootScroll = () => {
+      if (active && !pressed) {
+        target = measure();
+        stop();
+      }
+    };
+
     const onKey = () => {
       byKey = true;
     };
 
     root.addEventListener('pointerdown', onDown, { passive: true });
+    root.addEventListener('touchmove', onTouchMove, { passive: false });
+    root.addEventListener('click', onCaptureClick, { capture: true });
+    root.addEventListener('scroll', onRootScroll, { passive: true });
     root.addEventListener('keydown', onKey, { capture: true, passive: true });
     syncOrientation();
 
@@ -878,16 +946,23 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       ro.disconnect();
       mo.disconnect();
       root.removeEventListener('pointerdown', onDown);
+      root.removeEventListener('touchmove', onTouchMove);
+      root.removeEventListener('click', onCaptureClick, { capture: true });
+      root.removeEventListener('scroll', onRootScroll);
       root.removeEventListener('keydown', onKey, { capture: true });
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       clearTimeout(holdTimer);
       clearTimeout(graceTimer);
+      clearTimeout(suppressClickTimer);
       this.syncFn = null;
       delete root.dataset['glassMoving'];
       delete root.dataset['glassTraveling'];
+      root.removeAttribute('data-glass-scrollable');
       root.style.touchAction = prevTouchAction;
+      root.style.userSelect = prevUserSelect;
+      (root.style as CSSStyleDeclaration & { webkitUserSelect?: string }).webkitUserSelect = prevWebkitUserSelect;
       canvas.remove();
     };
   }

@@ -1,10 +1,10 @@
 <header [class]="classes.join(' ')">
-  <img class="mt-brand" src="assets/mytravel/tourism-malaysia-logo.png" [alt]="brandLogoAlt">
+  <img class="mt-brand" src="assets/App-logo.png" [alt]="brandLogoAlt" decoding="async">
   <div class="mt-wordmark" aria-hidden="true"></div>
   <div class="mt-top-actions">
-    <button *ngIf="showLanguageToggle" appGlassPress appGlassSegments class="mt-language" type="button" [attr.aria-label]="languageToggleAriaLabel" (click)="toggleLanguage()">
-      <span aria-hidden="true" [class.selected]="language === 'BM'">BM</span>
-      <strong aria-hidden="true" [class.selected]="language === 'EN'">EN</strong>
+    <button *ngIf="showLanguageToggle" appGlassSegments class="mt-language" type="button" [attr.aria-label]="languageToggleAriaLabel" (click)="toggleLanguage()">
+      <span aria-hidden="true" [class.selected]="language === 'BM'" (click)="onLanguageOptionClick('BM', $event)">BM</span>
+      <strong aria-hidden="true" [class.selected]="language === 'EN'" (click)="onLanguageOptionClick('EN', $event)">EN</strong>
     </button>
     <button *ngIf="showNotification" appGlassPress class="mt-icon-button" type="button" [attr.aria-label]="notificationsAriaLabel" (click)="openNotifications()">
       <ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>

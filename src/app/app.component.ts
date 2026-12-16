@@ -1,4 +1,4 @@
-import { Component, NgZone, OnDestroy, inject } from '@angular/core';
+import { AfterViewInit, Component, NgZone, OnDestroy, inject } from '@angular/core';
 import { environment } from '../environments/environment';
 import { AccessibilityPreferencesService } from './services/accessibility-preferences.service';
 import { AppStateService } from './services/app-state.service';
@@ -10,7 +10,7 @@ import { triggerGlassHaptic } from './shared/utils/haptics';
   styleUrls: ['app.component.scss'],
   standalone: false,
 })
-export class AppComponent implements OnDestroy {
+export class AppComponent implements AfterViewInit, OnDestroy {
   private readonly accessibilityPreferencesService = inject(AccessibilityPreferencesService);
   private readonly appStateService = inject(AppStateService);
   private readonly ngZone = inject(NgZone);
@@ -33,6 +33,15 @@ export class AppComponent implements OnDestroy {
     // Clear previous tap state if any
     this.clearActiveTap();
     this.activeTapEl = interactive;
+    if (!interactive.classList.contains('mt-glass-press')) {
+      const rect = interactive.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+        const localY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+        interactive.style.setProperty('--mt-press-x', `${localX.toFixed(1)}px`);
+        interactive.style.setProperty('--mt-press-y', `${localY.toFixed(1)}px`);
+      }
+    }
     interactive.classList.add('mt-tap-active');
 
     // Avoid double-firing haptics on controls that already trigger tailored haptics
@@ -101,6 +110,27 @@ export class AppComponent implements OnDestroy {
         }, { once: true });
       }
     }
+  }
+
+  ngAfterViewInit(): void {
+    this.dismissLaunchSplash();
+  }
+
+  private dismissLaunchSplash(): void {
+    if (typeof document === 'undefined') return;
+    const splash = document.getElementById('mt-launch-splash');
+    if (!splash) return;
+    this.ngZone.runOutsideAngular(() => {
+      const hide = () => {
+        splash.classList.add('mt-splash-hide');
+        window.setTimeout(() => splash.remove(), 360);
+      };
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          window.setTimeout(hide, 280);
+        });
+      });
+    });
   }
 
   get offlineBannerText(): string {

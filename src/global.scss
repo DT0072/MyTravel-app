@@ -20,9 +20,13 @@ html, body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.mt-reduce-motion) .mt-tap-active:not(.mt-glass-press):not(ion-tab-button) {
-    transform: scale(0.965) !important;
-    transition: transform 110ms cubic-bezier(0.32, 0.72, 0, 1) !important;
+  html:not(.mt-reduce-motion) .mt-tap-active:not(.mt-glass-press):not(ion-tab-button):not(.mt-glass-segments) {
+    transform: scale(0.968) !important;
+    transition: transform 110ms cubic-bezier(0.32, 0.72, 0, 1), box-shadow 140ms ease !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.78),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.24),
+      0 2px 10px rgba(7, 84, 204, 0.14);
   }
 }
 
@@ -250,10 +254,11 @@ ion-content::part(scroll)::-webkit-scrollbar {
 
 .mt-brand {
   justify-self: start;
-  width: clamp(72px, calc(72px * var(--mt-text-scale)), 92px);
-  height: clamp(34px, calc(34px * var(--mt-text-scale)), 42px);
+  width: clamp(40px, calc(40px * var(--mt-text-scale)), 48px);
+  height: clamp(40px, calc(40px * var(--mt-text-scale)), 48px);
+  border-radius: 12px;
   object-fit: contain;
-  object-position: left center;
+  object-position: center;
 }
 
 .mt-wordmark {
@@ -561,9 +566,20 @@ ion-content::part(scroll)::-webkit-scrollbar {
   backdrop-filter: none !important;
 }
 
-.mt-glass-segments[data-glass-moving] {
+.mt-glass-segments[data-glass-moving]:not([data-glass-scrollable]) {
   contain: none !important;
   overflow: visible !important;
+}
+
+ion-tab-bar,
+ion-tab-bar ion-tab-button,
+.mt-glass-segments:not([data-glass-scrollable]),
+.mt-glass-segments:not([data-glass-scrollable]) > * {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 
 .mt-glass-segments[data-glass-moving] > .mt-segment-glass-lens {
@@ -1003,7 +1019,7 @@ input, select, textarea, button { min-width: 0; }
     --mt-topbar-inset: 18px;
     --mt-topbar-offset: max(20px, calc(env(safe-area-inset-top) + 16px));
   }
-  .home-topbar .mt-brand { width: clamp(58px, calc(58px * var(--mt-text-scale)), 72px); }
+  .home-topbar .mt-brand { width: clamp(36px, calc(36px * var(--mt-text-scale)), 44px); height: clamp(36px, calc(36px * var(--mt-text-scale)), 44px); }
   .home-topbar .mt-wordmark { font-size: clamp(17px, calc(17px * var(--mt-text-scale)), 20px); }
   .welcome-copy { left: 16px !important; }
   .hero-wira { width: 92px !important; }
@@ -1188,7 +1204,7 @@ input, select, textarea, button { min-width: 0; }
   }
 
   .mt-topbar { grid-template-columns: clamp(120px, calc(120px * var(--mt-text-scale)), 148px) 1fr clamp(120px, calc(120px * var(--mt-text-scale)), 148px); align-items: center; }
-  .mt-brand { width: clamp(92px, calc(92px * var(--mt-text-scale)), 110px); height: clamp(42px, calc(42px * var(--mt-text-scale)), 50px); }
+  .mt-brand { width: clamp(46px, calc(46px * var(--mt-text-scale)), 54px); height: clamp(46px, calc(46px * var(--mt-text-scale)), 54px); }
   .mt-wordmark { font-size: clamp(24px, calc(24px * var(--mt-text-scale)), 30px); }
   .mt-page-heading { padding-block: 20px 12px; }
   .mt-page-heading h1 { font-size: clamp(26px, 2.8vw, 32px); }
@@ -2407,7 +2423,7 @@ input, select, textarea, button { min-width: 0; }
   margin-bottom: 14px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  padding: 4px 2px 6px;
 }
 @media (min-width: 840px) {
   .state-filter-pills {
@@ -3495,12 +3511,15 @@ input, select, textarea, button { min-width: 0; }
   pointer-events: none;
   opacity: var(--mt-press-glow, 0);
   background: radial-gradient(
-    circle 72px at var(--mt-press-x, 50%) var(--mt-press-y, 50%),
-    rgba(255, 255, 255, var(--mt-rim-shine, 0.38)) 0%,
-    rgba(255, 255, 255, 0.12) 48%,
+    circle 78px at var(--mt-press-x, 50%) var(--mt-press-y, 50%),
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(255, 255, 255, 0.16) 46%,
     transparent 76%
   );
-  transition: opacity 220ms var(--mt-ease-press);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.26);
+  transition: opacity 200ms var(--mt-ease-press);
 }
 
 .mt-glass-press[data-glass-pressed='true']::after {

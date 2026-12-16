@@ -1,15 +1,15 @@
 /* MyTravel Offline-Resilient Service Worker (Visit Malaysia 2026) */
-const CACHE_NAME = 'mytravel-vm2026-v1';
+const CACHE_NAME = 'mytravel-vm2026-v2';
 const CORE_PRECACHE_URLS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/assets/mytravel/firestore-seed.json',
-  '/assets/mytravel/tourism-malaysia-logo.png',
-  '/assets/mytravel/wira-wave.png',
-  '/assets/mytravel/wira-walk.png',
-  '/assets/mytravel/manja-cheer.png',
-  '/assets/mytravel/manja-guide.png',
+  '/assets/App-logo.png',
+  '/assets/mytravel/wira-wave.webp',
+  '/assets/mytravel/wira-walk.webp',
+  '/assets/mytravel/manja-cheer.webp',
+  '/assets/mytravel/manja-guide.webp',
   '/assets/icon/icon-192.png',
 ];
 

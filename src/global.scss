@@ -546,6 +546,50 @@ ion-content::part(scroll)::-webkit-scrollbar {
   }
 }
 
+/* WebGL2 Liquid Glass host & lens states (ported from bilalgursen/liquid-glass, MIT) */
+[data-glass-host] {
+  position: relative;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-glass-host][data-glass-ready] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.mt-glass-segments[data-glass-moving] {
+  contain: none !important;
+  overflow: visible !important;
+}
+
+.mt-glass-segments[data-glass-moving] > .mt-segment-glass-lens {
+  opacity: 0 !important;
+}
+
+.mt-glass-segments[data-glass-moving] > .active,
+.mt-glass-segments[data-glass-moving] > .selected,
+.mt-glass-segments[data-glass-moving] > [aria-selected='true'],
+.mt-glass-segments[data-glass-moving] > [aria-pressed='true'],
+.mt-glass-segments[data-glass-moving] > [aria-checked='true'] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--mt-navy) !important;
+}
+
+.mt-glass-segments[data-glass-moving] > .active *,
+.mt-glass-segments[data-glass-moving] > .selected * {
+  color: var(--mt-navy) !important;
+}
+
+.mt-glass-segments[data-glass-traveling] > * {
+  transition: none !important;
+}
+
 .mt-glass-segments {
   position: relative !important;
   isolation: isolate;
@@ -719,7 +763,7 @@ ion-tabs:has(.sheet-backdrop, .explore-sheet-backdrop, .detail-backdrop) ion-tab
   line-height: 1.35 !important;
 }
 
-/* Original iOS 26 Liquid Glass navigation — restored from repository baseline. */
+/* Original iOS 26 Liquid Glass navigation — backdrop-filter placed on ::before so WebGL2 swollen lens overflows unclipped. */
 ion-tab-bar {
   --background: transparent;
   --border: none;
@@ -735,14 +779,15 @@ ion-tab-bar {
   min-height: var(--mt-floating-tabbar-height) !important;
   border-radius: var(--mt-radius-pill) !important;
   z-index: 99999 !important;
+  contain: none !important;
   overflow: visible !important;
   padding: 5px 6px 6px !important;
-  background: rgba(255, 255, 255, 0.78) !important;
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.35) !important;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 8px 20px rgba(0, 0, 0, 0.12), 0 20px 44px rgba(0, 0, 0, 0.08), inset 1px 1px #fff8, inset 0 -1.5px 0 rgba(0, 0, 0, 0.04) !important;
-  transition: box-shadow 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94), background 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94), transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
   @media (prefers-reduced-motion: no-preference) {
     html:not(.mt-reduce-motion) & {
       animation: lgTabBarIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s both !important;
@@ -750,18 +795,21 @@ ion-tab-bar {
   }
 }
 
-ion-tab-bar.lens-lifted {
-  overflow: visible !important;
-}
-
 ion-tab-bar::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(175deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 65%);
+  background:
+    linear-gradient(175deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 65%),
+    rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 8px 20px rgba(0, 0, 0, 0.12), 0 20px 44px rgba(0, 0, 0, 0.08), inset 1px 1px #fff8, inset 0 -1.5px 0 rgba(0, 0, 0, 0.04);
+  transition: box-shadow 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94), background 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94);
   pointer-events: none;
-  z-index: 1;
+  z-index: 0;
 }
 
 ion-tab-button {
@@ -827,6 +875,12 @@ ion-tab-button::after {
   z-index: 0;
 }
 
+ion-tab-bar[data-glass-moving] .tab-glass-lens,
+ion-tab-bar[data-glass-moving] ion-tab-button::before,
+ion-tab-bar[data-glass-moving] ion-tab-button::after {
+  opacity: 0 !important;
+}
+
 ion-tab-button.tab-selected { --color: #007aff; background: transparent; box-shadow: none; }
 ion-tab-button.tab-selected::before {
   transform: scale(0.5);
@@ -866,10 +920,14 @@ ion-tab-button ion-label {
 @media (hover: hover) and (pointer: fine) {
   ion-tab-bar:hover {
     transform: translateX(-50%) translateY(-3px) !important;
-    background: rgba(255, 255, 255, 0.72) !important;
-    backdrop-filter: blur(28px) saturate(170%) !important;
-    -webkit-backdrop-filter: blur(28px) saturate(170%) !important;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08), 0 12px 28px rgba(0, 0, 0, 0.14), 0 24px 50px rgba(0, 0, 0, 0.1), inset 1px 1px #fff8, inset 0 -1.5px 0 rgba(0, 0, 0, 0.04) !important;
+  }
+  ion-tab-bar:hover::before {
+    background:
+      linear-gradient(175deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 65%),
+      rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08), 0 12px 28px rgba(0, 0, 0, 0.14), 0 24px 50px rgba(0, 0, 0, 0.1), inset 1px 1px #fff8, inset 0 -1.5px 0 rgba(0, 0, 0, 0.04);
   }
   ion-tab-button:hover { transform: scale(1.08) !important; }
   ion-tab-button:hover::before {
@@ -1649,8 +1707,6 @@ input, select, textarea, button { min-width: 0; }
 .passport-progress button {
   border-radius: var(--mt-radius-pill);
   font-weight: 600;
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.82), inset 0 -1px 0 rgba(6, 25, 87, 0.06);
   transition-property: transform, background-color, border-color, color, opacity;
   transition-duration: 0.24s;
@@ -1680,7 +1736,7 @@ input, select, textarea, button { min-width: 0; }
   transform: scale(0.97);
 }
 
-/* Wira & Manja — Expressive 12-Principle Character Animations (Compositor-Only) */
+/* Wira & Manja — Real animated WebP mascots; CSS handles interactive tap burst & hover spring */
 :root {
   --mt-spring-mascot: linear(
     0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017,
@@ -1688,100 +1744,6 @@ input, select, textarea, button { min-width: 0; }
     1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
     0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
   );
-}
-
-/* Wira Wave: Anticipation squash -> joyful spring lift -> double energetic greet wag -> soft settle */
-@keyframes mtMascotWave {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(0deg);
-  }
-  10% {
-    transform: translate3d(0, 2px, 0) scale3d(1.06, 0.93, 1) rotate(-2deg);
-  }
-  24% {
-    transform: translate3d(0, -10px, 0) scale3d(0.95, 1.07, 1) rotate(-5.5deg);
-  }
-  36% {
-    transform: translate3d(2px, -8px, 0) scale3d(0.98, 1.03, 1) rotate(5.5deg);
-  }
-  48% {
-    transform: translate3d(-1px, -11px, 0) scale3d(0.96, 1.06, 1) rotate(-4.5deg);
-  }
-  60% {
-    transform: translate3d(1px, -6px, 0) scale3d(0.99, 1.02, 1) rotate(3.2deg);
-  }
-  74% {
-    transform: translate3d(0, 2.5px, 0) scale3d(1.05, 0.94, 1) rotate(0.8deg);
-  }
-  84% {
-    transform: translate3d(0, -2px, 0) scale3d(0.99, 1.02, 1) rotate(-0.6deg);
-  }
-}
-
-/* Wira Walk: True two-step stride cycle with forward tilt, mid-stride push-off & cushioned heel-toe squash */
-@keyframes mtMascotWalk {
-  0%, 100% {
-    transform: translate3d(-3px, 1.5px, 0) scale3d(1.04, 0.95, 1) rotate(-4deg);
-  }
-  16% {
-    transform: translate3d(-1px, -7px, 0) scale3d(0.96, 1.05, 1) rotate(1.5deg);
-  }
-  32% {
-    transform: translate3d(3px, 1.5px, 0) scale3d(1.05, 0.94, 1) rotate(4.2deg);
-  }
-  50% {
-    transform: translate3d(1px, -8px, 0) scale3d(0.95, 1.06, 1) rotate(-1deg);
-  }
-  66% {
-    transform: translate3d(-3px, 1.5px, 0) scale3d(1.04, 0.95, 1) rotate(-4.2deg);
-  }
-  82% {
-    transform: translate3d(0, -6px, 0) scale3d(0.97, 1.04, 1) rotate(2deg);
-  }
-}
-
-/* Manja Cheer: Anticipation crouch -> energetic celebratory double-hop with expressive tilt & squash landing */
-@keyframes mtMascotCheer {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(0deg);
-  }
-  12% {
-    transform: translate3d(0, 3px, 0) scale3d(1.08, 0.9, 1) rotate(-2.5deg);
-  }
-  28% {
-    transform: translate3d(0, -13px, 0) scale3d(0.93, 1.09, 1) rotate(4.5deg);
-  }
-  42% {
-    transform: translate3d(0, 2px, 0) scale3d(1.06, 0.93, 1) rotate(-2deg);
-  }
-  56% {
-    transform: translate3d(0, -10px, 0) scale3d(0.95, 1.07, 1) rotate(-4.8deg);
-  }
-  70% {
-    transform: translate3d(0, 2.5px, 0) scale3d(1.05, 0.94, 1) rotate(1.5deg);
-  }
-  82% {
-    transform: translate3d(0, -2px, 0) scale3d(0.99, 1.02, 1) rotate(0deg);
-  }
-}
-
-/* Manja Guide: Attentive floating explorer look-left / look-right nod with buoyant breathing */
-@keyframes mtMascotGuide {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) rotate(-2.5deg);
-  }
-  22% {
-    transform: translate3d(-2px, -6px, 0) scale3d(0.98, 1.04, 1) rotate(-4.5deg);
-  }
-  45% {
-    transform: translate3d(0, -2px, 0) scale3d(1.02, 0.98, 1) rotate(0deg);
-  }
-  68% {
-    transform: translate3d(2.5px, -7px, 0) scale3d(0.97, 1.04, 1) rotate(4.8deg);
-  }
-  86% {
-    transform: translate3d(0, 1px, 0) scale3d(1.03, 0.97, 1) rotate(1deg);
-  }
 }
 
 /* Interactive Tap Celebration Burst (Wira jump-twirl!) */
@@ -1815,18 +1777,6 @@ input, select, textarea, button { min-width: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.mt-reduce-motion) .mt-mascot-wave {
-    animation: mtMascotWave 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-  }
-  html:not(.mt-reduce-motion) .mt-mascot-walk {
-    animation: mtMascotWalk 1.75s cubic-bezier(0.42, 0, 0.58, 1) infinite;
-  }
-  html:not(.mt-reduce-motion) .mt-mascot-cheer {
-    animation: mtMascotCheer 2.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-  }
-  html:not(.mt-reduce-motion) .mt-mascot-guide {
-    animation: mtMascotGuide 3.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-  }
   html:not(.mt-reduce-motion) .mt-mascot-burst {
     animation: mtMascotBurst 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 1 !important;
   }
@@ -2283,6 +2233,8 @@ input, select, textarea, button { min-width: 0; }
   padding: 0 18px;
   font-size: 13px;
   display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: auto !important;
 }
 
@@ -2472,9 +2424,7 @@ input, select, textarea, button { min-width: 0; }
   padding: 0 16px;
   border: 1px solid rgba(6, 25, 87, 0.14);
   border-radius: var(--mt-radius-pill);
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--mt-navy);
   font-size: 13px;
   font-weight: 600;
@@ -2552,17 +2502,15 @@ input, select, textarea, button { min-width: 0; }
   border-radius: var(--mt-radius-pill);
   font-size: 11px;
   font-weight: 600;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 .spotlight-state-pill {
   left: 10px;
-  background: rgba(6, 25, 87, 0.78);
+  background: rgba(6, 25, 87, 0.86);
   color: #fff;
 }
 .spotlight-story-pill {
   right: 10px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--mt-navy);
 }
 .spotlight-poi-body {
@@ -3298,9 +3246,7 @@ input, select, textarea, button { min-width: 0; }
   padding: 10px 10px 8px;
   border: 1px solid rgba(6, 25, 87, 0.11);
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: rgba(255, 255, 255, 0.95);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3563,7 +3509,7 @@ input, select, textarea, button { min-width: 0; }
 
 /* Phase 1: Reduced Transparency automatic opaque fallbacks (WCAG / Apple HIG) */
 @media (prefers-reduced-transparency: reduce) {
-  ion-tab-bar,
+  ion-tab-bar::before,
   .mt-secondary,
   .mt-back,
   .itinerary-back-btn,
@@ -3607,7 +3553,7 @@ input, select, textarea, button { min-width: 0; }
   }
 
   .mt-card,
-  ion-tab-bar,
+  ion-tab-bar::before,
   .mt-secondary,
   .mt-back,
   .mt-language,

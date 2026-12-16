@@ -28,12 +28,13 @@ ion-tab-bar.tab-bar-hovered {
   width: calc((100% - 12px) / 4);
   border-radius: var(--mt-radius-pill);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(232, 243, 255, 0.44) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(235, 245, 255, 0.62) 52%, rgba(224, 239, 255, 0.78) 100%),
     rgba(0, 122, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    0 3px 12px rgba(7, 84, 204, 0.11),
-    inset 0 1px 1px rgba(255, 255, 255, 0.94);
+    0 4px 14px rgba(7, 84, 204, 0.14),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1.5px rgba(7, 84, 204, 0.1);
   pointer-events: none;
   z-index: 1;
   will-change: transform;

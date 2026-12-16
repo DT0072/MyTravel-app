@@ -149,4 +149,22 @@ describe('TabsPage', () => {
 
     expect(tabBar.classList.contains('tab-bar-hovered')).toBeTrue();
   });
+
+  it('compacts the tab bar on downward scroll and expands on upward scroll or near top', () => {
+    const tabBar = fixture.nativeElement.querySelector('ion-tab-bar') as HTMLElement;
+
+    component.handleScrollMetrics(10, 1200, 600);
+    expect(tabBar.classList.contains('tab-bar-compact')).toBeFalse();
+
+    component.handleScrollMetrics(52, 1200, 600);
+    component.handleScrollMetrics(90, 1200, 600);
+    expect(tabBar.classList.contains('tab-bar-compact')).toBeTrue();
+
+    component.handleScrollMetrics(70, 1200, 600);
+    expect(tabBar.classList.contains('tab-bar-compact')).toBeFalse();
+
+    // Non-scrollable short pages stay expanded
+    component.handleScrollMetrics(120, 650, 600);
+    expect(tabBar.classList.contains('tab-bar-compact')).toBeFalse();
+  });
 });

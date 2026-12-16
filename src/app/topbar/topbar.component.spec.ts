@@ -48,12 +48,12 @@ describe('TopbarComponent', () => {
     expect(component.notificationsAriaLabel).toBe('Pemberitahuan, tiada notis disimpan');
   });
 
-  it('localizes the Tourism Malaysia logo alt text', () => {
+  it('localizes the MyTravel logo alt text', () => {
     component.language = 'EN';
-    expect(component.brandLogoAlt).toBe('Tourism Malaysia logo');
+    expect(component.brandLogoAlt).toBe('MyTravel logo');
 
     component.language = 'BM';
-    expect(component.brandLogoAlt).toBe('Logo Tourism Malaysia');
+    expect(component.brandLogoAlt).toBe('Logo MyTravel');
   });
 
   it('describes the current language and next language action', () => {

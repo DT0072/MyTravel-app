@@ -27,6 +27,15 @@ export class TopbarComponent {
     this.languageChange.emit(this.language === 'EN' ? 'BM' : 'EN');
   }
 
+  onLanguageOptionClick(target: AppLanguage, event: Event): void {
+    event.stopPropagation();
+    if (target !== this.language) {
+      this.languageChange.emit(target);
+      return;
+    }
+    this.toggleLanguage();
+  }
+
   openNotifications(): void {
     this.notificationClick.emit();
   }
@@ -39,8 +48,8 @@ export class TopbarComponent {
 
   get brandLogoAlt(): string {
     return this.language === 'EN'
-      ? 'Tourism Malaysia logo'
-      : 'Logo Tourism Malaysia';
+      ? 'MyTravel logo'
+      : 'Logo MyTravel';
   }
 
   get notificationsAriaLabel(): string {

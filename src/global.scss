@@ -254,11 +254,12 @@ ion-content::part(scroll)::-webkit-scrollbar {
 
 .mt-brand {
   justify-self: start;
-  width: clamp(40px, calc(40px * var(--mt-text-scale)), 48px);
-  height: clamp(40px, calc(40px * var(--mt-text-scale)), 48px);
-  border-radius: 12px;
+  width: auto;
+  max-width: clamp(138px, calc(138px * var(--mt-text-scale)), 176px);
+  height: clamp(44px, calc(44px * var(--mt-text-scale)), 54px);
   object-fit: contain;
-  object-position: center;
+  object-position: left center;
+  display: block;
 }
 
 .mt-wordmark {
@@ -788,6 +789,7 @@ ion-tab-bar {
   bottom: max(var(--mt-floating-tabbar-bottom-offset), calc(env(safe-area-inset-bottom) - 10px)) !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
+  transform-origin: center bottom !important;
   width: calc(100% - 24px) !important;
   max-width: 420px !important;
   min-width: 280px !important;
@@ -803,12 +805,21 @@ ion-tab-bar {
   -webkit-backdrop-filter: none !important;
   border: none !important;
   box-shadow: none !important;
-  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
   @media (prefers-reduced-motion: no-preference) {
     html:not(.mt-reduce-motion) & {
-      animation: lgTabBarIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s both !important;
+      animation: lgTabBarIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.04s backwards !important;
     }
   }
+}
+
+/* Scroll-responsive compact floating pill: shrinks on downward scroll, expands on upward scroll */
+ion-tab-bar.tab-bar-compact {
+  transform: translateX(-50%) translateY(6px) scale(0.86) !important;
+}
+
+ion-tab-bar.tab-bar-compact::before {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05), 0 6px 14px rgba(0, 0, 0, 0.1), inset 1px 1px #fff8, inset 0 -1px 0 rgba(0, 0, 0, 0.04);
 }
 
 ion-tab-bar::before {
@@ -1019,7 +1030,7 @@ input, select, textarea, button { min-width: 0; }
     --mt-topbar-inset: 18px;
     --mt-topbar-offset: max(20px, calc(env(safe-area-inset-top) + 16px));
   }
-  .home-topbar .mt-brand { width: clamp(36px, calc(36px * var(--mt-text-scale)), 44px); height: clamp(36px, calc(36px * var(--mt-text-scale)), 44px); }
+  .home-topbar .mt-brand { width: auto; max-width: clamp(118px, calc(118px * var(--mt-text-scale)), 146px); height: clamp(38px, calc(38px * var(--mt-text-scale)), 46px); }
   .home-topbar .mt-wordmark { font-size: clamp(17px, calc(17px * var(--mt-text-scale)), 20px); }
   .welcome-copy { left: 16px !important; }
   .hero-wira { width: 92px !important; }
@@ -1203,8 +1214,8 @@ input, select, textarea, button { min-width: 0; }
       max(174px, calc(var(--mt-floating-tabbar-clearance) + 28px)) !important;
   }
 
-  .mt-topbar { grid-template-columns: clamp(120px, calc(120px * var(--mt-text-scale)), 148px) 1fr clamp(120px, calc(120px * var(--mt-text-scale)), 148px); align-items: center; }
-  .mt-brand { width: clamp(46px, calc(46px * var(--mt-text-scale)), 54px); height: clamp(46px, calc(46px * var(--mt-text-scale)), 54px); }
+  .mt-topbar { grid-template-columns: clamp(148px, calc(148px * var(--mt-text-scale)), 184px) 1fr clamp(120px, calc(120px * var(--mt-text-scale)), 148px); align-items: center; }
+  .mt-brand { width: auto; max-width: clamp(148px, calc(148px * var(--mt-text-scale)), 184px); height: clamp(48px, calc(48px * var(--mt-text-scale)), 58px); }
   .mt-wordmark { font-size: clamp(24px, calc(24px * var(--mt-text-scale)), 30px); }
   .mt-page-heading { padding-block: 20px 12px; }
   .mt-page-heading h1 { font-size: clamp(26px, 2.8vw, 32px); }

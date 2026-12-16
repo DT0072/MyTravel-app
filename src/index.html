@@ -17,6 +17,22 @@
   <link rel="icon" type="image/png" href="assets/icon/favicon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icon/apple-touch-icon.png" />
+  <link rel="preload" as="image" href="assets/App-logo.png" fetchpriority="high" />
+  <style>
+    #mt-launch-splash{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom);background:radial-gradient(circle at 20% 18%,rgba(14,165,233,.32),transparent 48%),radial-gradient(circle at 82% 80%,rgba(37,99,235,.34),transparent 52%),linear-gradient(160deg,#041038 0%,#061957 48%,#0a328c 100%);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;transition:opacity .32s cubic-bezier(.22,1,.36,1),transform .32s cubic-bezier(.22,1,.36,1);will-change:opacity,transform}
+    #mt-launch-splash.mt-splash-hide{opacity:0;transform:scale(1.035);pointer-events:none}
+    .mt-splash-card{display:flex;flex-direction:column;align-items:center;text-align:center;animation:mtSplashIn .48s cubic-bezier(.22,1,.36,1) both}
+    .mt-splash-emblem{width:92px;height:92px;border-radius:26px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(255,255,255,.26),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.38);box-shadow:0 20px 44px rgba(2,9,32,.42),inset 0 1px 1px rgba(255,255,255,.55);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);margin-bottom:20px}
+    .mt-splash-emblem img{width:68px;height:68px;border-radius:16px;object-fit:contain;display:block}
+    .mt-splash-title{margin:0;font-size:30px;font-weight:700;letter-spacing:-.025em;line-height:1.1}
+    .mt-splash-sub{margin:8px 0 0;font-size:13.5px;font-weight:500;color:rgba(226,238,255,.84);letter-spacing:.01em}
+    .mt-splash-pill{margin-top:16px;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#dbeafe;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22)}
+    .mt-splash-bar{margin-top:28px;width:136px;height:3.5px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;position:relative}
+    .mt-splash-bar::after{content:"";position:absolute;inset:0;width:48%;border-radius:999px;background:linear-gradient(90deg,transparent,#7dd3fc,#ffffff,transparent);animation:mtSplashBar 1.15s cubic-bezier(.4,0,.2,1) infinite}
+    @keyframes mtSplashIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.96)}to{opacity:1;transform:none}}
+    @keyframes mtSplashBar{0%{transform:translate3d(-110%,0,0)}100%{transform:translate3d(240%,0,0)}}
+    @media (prefers-reduced-motion:reduce){.mt-splash-card,.mt-splash-bar::after{animation:none}}
+  </style>
 
   <!-- add to homescreen for ios -->
   <meta name="mobile-web-app-capable" content="yes" />
@@ -34,6 +50,17 @@
       </filter>
     </defs>
   </svg>
+  <div id="mt-launch-splash" role="status" aria-label="Loading MyTravel">
+    <div class="mt-splash-card">
+      <div class="mt-splash-emblem">
+        <img src="assets/App-Logo.png" alt="MyTravel" width="2720" height="1530" />
+      </div>
+      <h1 class="mt-splash-title">MyTravel</h1>
+      <p class="mt-splash-sub">Accessible Malaysia Transit &amp; Tourism</p>
+      <span class="mt-splash-pill">Visit Malaysia 2026</span>
+      <div class="mt-splash-bar" aria-hidden="true"></div>
+    </div>
+  </div>
   <app-root></app-root>
 </body>
 

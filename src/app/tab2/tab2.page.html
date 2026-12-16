@@ -123,7 +123,7 @@
               <ion-icon aria-hidden="true" name="locate-outline"></ion-icon>
             </button>
             <ul class="location-suggestions" *ngIf="activeInputField === 'from' && locationSuggestions.length > 0" role="listbox">
-              <li *ngFor="let suggestion of locationSuggestions">
+              <li *ngFor="let suggestion of locationSuggestions; trackBy: trackByIndex">
                 <button type="button" (mousedown)="pickLocationSuggestion('from', suggestion)">
                   <strong>{{ suggestion.name }}</strong>
                   <small>{{ suggestion.subtitle }} · {{ suggestion.state }}</small>
@@ -154,7 +154,7 @@
               <ion-icon aria-hidden="true" class="red" name="location"></ion-icon>
             </label>
             <ul class="location-suggestions" *ngIf="activeInputField === 'to' && locationSuggestions.length > 0" role="listbox">
-              <li *ngFor="let suggestion of locationSuggestions">
+              <li *ngFor="let suggestion of locationSuggestions; trackBy: trackByIndex">
                 <button type="button" (mousedown)="pickLocationSuggestion('to', suggestion)">
                   <strong>{{ suggestion.name }}</strong>
                   <small>{{ suggestion.subtitle }} · {{ suggestion.state }}</small>
@@ -194,7 +194,7 @@
               <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
             </button>
           </div>
-          <button class="service-row" *ngFor="let line of serviceStatuses" type="button" [attr.aria-label]="serviceStatusAriaLabel(line)" (click)="openServiceStatus(line)">
+          <button class="service-row" *ngFor="let line of serviceStatuses; trackBy: trackByIndex" type="button" [attr.aria-label]="serviceStatusAriaLabel(line)" (click)="openServiceStatus(line)">
             <span [style.background]="line.color"><ion-icon aria-hidden="true" name="train-outline"></ion-icon></span>
             <div><b>{{ line.line }}</b><small>{{ line.route }}</small></div>
             <em>● {{ line.state }}</em>
@@ -220,7 +220,7 @@
               ></app-live-transit-map>
             </div>
             <aside class="wira-map-tip" (click)="triggerWiraMapTip()">
-              <img class="mt-mascot-walk" [class.mt-mascot-burst]="wiraTipBurst" src="assets/mytravel/wira-walk.png" [alt]="t(copy.wiraMascotAlt)">
+              <img class="mt-mascot-walk" [class.mt-mascot-burst]="wiraTipBurst" src="assets/mytravel/wira-walk.webp" [alt]="t(copy.wiraMascotAlt)">
               <strong>{{ t(copy.wiraTip) }}</strong>
               <small>{{ t(copy.greenRoute) }}</small>
             </aside>
@@ -232,7 +232,7 @@
             <b>{{ t(copy.recentLocations) }}</b>
             <button type="button" [attr.aria-label]="manageRecentLocationsAriaLabel()" (click)="manageRecentLocations()">{{ managingRecentLocations ? t(copy.done) : t(copy.manage) + ' ›' }}</button>
           </div>
-          <div class="recent-row" *ngFor="let location of recentLocations">
+          <div class="recent-row" *ngFor="let location of recentLocations; trackBy: trackByIndex">
             <button type="button" [attr.aria-label]="recentLocationAriaLabel(location)" (click)="useRecentLocation(location)">
               <b>{{ location.label }}</b><small>{{ location.description }}</small>
             </button>
@@ -286,7 +286,7 @@
             <!-- Image 1 Multi-Option Transit Route Cards -->
             <section
               class="mt-card route-card"
-              *ngFor="let route of routes; let idx = index; let first = first"
+              *ngFor="let route of routes; let idx = index; let first = first; trackBy: trackByIndex"
               [class.selected-option]="idx === highlightedRouteIndex"
               (click)="highlightRoute(idx)"
             >
@@ -299,7 +299,7 @@
                 </div>
                 <div class="route-gmaps-duration">
                   <strong>{{ route.duration }}</strong>
-                  <img *ngIf="first" class="mt-mascot-walk" src="assets/mytravel/wira-walk.png" [alt]="t(copy.wiraMascotAlt)">
+                  <img *ngIf="first" class="mt-mascot-walk" src="assets/mytravel/wira-walk.webp" [alt]="t(copy.wiraMascotAlt)">
                 </div>
               </div>
 
@@ -370,6 +370,7 @@
   </div>
 
   <div class="mt-toast" *ngIf="toast" role="status" aria-live="polite">{{ toast }}</div>
+</ion-content>
 
   <!-- Image 2: Chosen Route Itinerary & Step-by-Step Connected Transit Timeline -->
   <div class="sheet-backdrop route-detail-backdrop" *ngIf="selectedRoute" (click)="closeRouteDetails()">
@@ -547,13 +548,13 @@
 
   <!-- Live Service Status Sheet -->
   <div class="sheet-backdrop" *ngIf="activeOverlaySheet === 'service'" (click)="closeOverlaySheet()">
-    <section class="route-sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(copy.serviceStatusTitle)" (click)="$event.stopPropagation()">
+    <section class="route-sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(copy.serviceStatusTitle)" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="closeOverlaySheet()">
       <div class="sheet-handle"></div>
-      <button class="sheet-close" type="button" [attr.aria-label]="t(copy.closeServiceStatus)" (click)="closeOverlaySheet()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
+      <button appGlassPress class="sheet-close" type="button" [attr.aria-label]="t(copy.closeServiceStatus)" (click)="closeOverlaySheet()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
       <p class="sheet-kicker">{{ t(copy.serviceStatusKicker) }}</p>
       <h2>{{ t(copy.serviceStatusTitle) }}</h2>
       <div class="service-sheet-list">
-        <article class="service-detail-card" *ngFor="let status of allServiceStatuses" [class.highlighted]="status.line === highlightedLine">
+        <article class="service-detail-card" *ngFor="let status of allServiceStatuses; trackBy: trackByIndex" [class.highlighted]="status.line === highlightedLine">
           <div class="service-detail-head">
             <span class="line-dot" [style.background]="status.color"><ion-icon name="train-outline" aria-hidden="true"></ion-icon></span>
             <div>
@@ -574,13 +575,13 @@
 
   <!-- Interactive Live Map Sheet -->
   <div class="sheet-backdrop" *ngIf="activeOverlaySheet === 'map'" (click)="closeOverlaySheet()">
-    <section class="route-sheet map-sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(copy.liveMapTitle)" (click)="$event.stopPropagation()">
+    <section class="route-sheet map-sheet" role="dialog" aria-modal="true" [attr.aria-label]="t(copy.liveMapTitle)" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="closeOverlaySheet()">
       <div class="sheet-handle"></div>
-      <button class="sheet-close" type="button" [attr.aria-label]="t(copy.closeInteractiveMap)" (click)="closeOverlaySheet()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
+      <button appGlassPress class="sheet-close" type="button" [attr.aria-label]="t(copy.closeInteractiveMap)" (click)="closeOverlaySheet()"><ion-icon aria-hidden="true" name="close"></ion-icon></button>
       <p class="sheet-kicker">{{ t(copy.liveMapKicker) }}</p>
       <h2>{{ selectedMapLocation.name }}</h2>
       <p>{{ selectedMapLocation.subtitle }} · {{ selectedMapLocation.state }}</p>
-      <div class="map-hub-chips">
+      <div appGlassSegments class="map-hub-chips">
         <button
           *ngFor="let hub of mapHubs"
           type="button"
@@ -597,12 +598,11 @@
           [language]="language"
         ></app-live-transit-map>
       </div>
-      <button class="mt-primary" type="button" (click)="useMapHubAsDestination(selectedMapLocation)">
+      <button appGlassPress class="mt-primary" type="button" (click)="useMapHubAsDestination(selectedMapLocation)">
         {{ t(copy.to) }}: {{ selectedMapLocation.name }}
       </button>
-      <button class="mt-secondary route-cancel" type="button" (click)="openExternalGoogleMaps()">
+      <button appGlassPress class="mt-secondary route-cancel" type="button" (click)="openExternalGoogleMaps()">
         <ion-icon name="map-outline" aria-hidden="true"></ion-icon> {{ t(copy.openInGoogleMaps) }}
       </button>
     </section>
   </div>
-</ion-content>

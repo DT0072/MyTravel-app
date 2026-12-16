@@ -8,30 +8,16 @@
 ion-tab-bar {
   min-height: calc(var(--mt-tabbar-height) + env(safe-area-inset-bottom));
   padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background:
-    linear-gradient(175deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 42%, transparent 65%),
-    rgb(255 255 255 / 8%);
-  box-shadow: 0 -12px 28px rgba(7, 30, 68, 0.12), inset 1px 1px #fff8;
-  backdrop-filter: blur(28px) saturate(170%);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  contain: none;
+  overflow: visible;
 }
 
 ion-tab-bar.tab-bar-hovered {
-  box-shadow: 0 -16px 34px rgba(7, 30, 68, 0.16), inset 1px 1px #fff8;
-  background:
-    linear-gradient(175deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 42%, transparent 65%),
-    rgb(255 255 255 / 8%);
-  backdrop-filter: blur(28px) saturate(170%);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-}
-
-.mt-lens-svg {
-  position: fixed;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  overflow: hidden;
+  background: transparent;
+  box-shadow: none;
 }
 
 .tab-glass-lens {
@@ -42,47 +28,37 @@ ion-tab-bar.tab-bar-hovered {
   width: calc((100% - 12px) / 4);
   border-radius: var(--mt-radius-pill);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(226, 240, 255, 0.28) 100%),
-    rgba(0, 122, 255, 0.09);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(232, 243, 255, 0.44) 100%),
+    rgba(0, 122, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.82);
   box-shadow:
-    0 2px 10px rgba(7, 84, 204, 0.1),
-    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+    0 3px 12px rgba(7, 84, 204, 0.11),
+    inset 0 1px 1px rgba(255, 255, 255, 0.94);
   pointer-events: none;
   z-index: 1;
   will-change: transform;
   transition:
+    opacity 110ms ease,
     background 160ms ease,
     box-shadow 180ms var(--mt-ease-apple),
     border-color 160ms ease;
 }
 
-.tab-glass-lens.lifted {
-  z-index: 12;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 78%, rgba(255, 255, 255, 0.14) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(0.35px) saturate(195%) contrast(1.12) brightness(1.03);
-  backdrop-filter: url(#mt-tab-lens-refract) saturate(195%) contrast(1.1) brightness(1.03);
-  box-shadow:
-    0 10px 26px rgba(6, 25, 87, 0.18),
-    0 1px 3px rgba(6, 25, 87, 0.14),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -1.5px 1.5px rgba(6, 25, 87, 0.14),
-    inset 1.5px 0 2px rgba(255, 255, 255, 0.65),
-    inset -1.5px 0 2px rgba(255, 255, 255, 0.65);
+ion-tab-bar[data-glass-moving] .tab-glass-lens {
+  opacity: 0 !important;
 }
 
-.tab-glass-lens.lifted::after {
-  content: '';
-  position: absolute;
-  top: 1px;
-  left: 14%;
-  right: 14%;
-  height: 28%;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
+/* While traveling under clear glass, revert the selected tab to unselected tone so the WebGL2 lens reveals the blue selection cut cleanly along its refractive boundary */
+ion-tab-bar[data-glass-traveling] ion-tab-button.tab-selected ion-icon {
+  color: #3b4f70 !important;
+  filter: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+ion-tab-bar[data-glass-traveling] ion-tab-button.tab-selected ion-label {
+  color: #3b4f70 !important;
+  opacity: 0.82 !important;
+  transition: none !important;
 }
 
 ion-tab-button {

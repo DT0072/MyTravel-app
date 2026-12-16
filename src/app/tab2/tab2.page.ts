@@ -582,6 +582,18 @@ export class Tab2Page implements OnDestroy {
     return best;
   }
 
+  trackById(_index: number, item: { id: string }): string {
+    return item.id;
+  }
+
+  trackByIndex(index: number): number {
+    return index;
+  }
+
+  trackByText(_index: number, value: string): string {
+    return value;
+  }
+
   get activePreviewRoute(): RouteOption | null {
     return this.selectedRoute ?? this.routes[this.highlightedRouteIndex] ?? this.routes[0] ?? null;
   }

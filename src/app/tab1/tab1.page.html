@@ -49,7 +49,7 @@
             [attr.aria-label]="t(copy.wiraMascotAlt)"
             (click)="triggerWiraGreeting()"
           >
-            <img class="hero-wira mt-mascot-wave" [class.mt-mascot-burst]="wiraBurstActive" src="assets/mytravel/wira-wave.png" [alt]="t(copy.wiraMascotAlt)">
+            <img class="hero-wira mt-mascot-wave" [class.mt-mascot-burst]="wiraBurstActive" src="assets/mytravel/wira-wave.webp" [alt]="t(copy.wiraMascotAlt)">
           </button>
         </div>
         <button
@@ -65,7 +65,7 @@
         <div class="carousel-controls">
           <div class="carousel-dots" role="tablist" [attr.aria-label]="t(copy.destination)">
             <button
-              *ngFor="let dest of heroDestinations; let idx = index"
+              *ngFor="let dest of heroDestinations; let idx = index; trackBy: trackById"
               type="button"
               role="tab"
               [class.active]="idx === heroSlideIndex"
@@ -169,7 +169,7 @@
       </button>
 
       <button class="action-card mission-action mt-reveal" type="button" [attr.aria-label]="weeklyMissionAriaLabel()" (click)="go('/tabs/tab4', { view: 'challenges' })">
-        <img class="mt-mascot-walk" src="assets/mytravel/wira-walk.png" [alt]="t(copy.wiraMascotAlt)">
+        <img class="mt-mascot-walk" src="assets/mytravel/wira-walk.webp" [alt]="t(copy.wiraMascotAlt)">
         <span><b>{{ weeklyMissionTitleLabel }}</b><small class="mt-multiline">{{ weeklyMissionSummary() }}</small><i><u [style.width]="challengeProgressWidth"></u></i></span>
         <em class="mt-multiline">{{ weeklyMissionActionLabel }}</em>
       </button>
@@ -186,7 +186,7 @@
 
         <div appGlassSegments class="state-filter-pills" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
           <button
-            *ngFor="let st of spotlightStates"
+            *ngFor="let st of spotlightStates; trackBy: trackByText"
             type="button"
             role="tab"
             [class.active]="spotlightState === st"
@@ -201,7 +201,7 @@
         <div class="spotlight-cards-grid">
           <article
             class="mt-card spotlight-poi-card"
-            *ngFor="let dest of spotlightDestinations"
+            *ngFor="let dest of spotlightDestinations; trackBy: trackById"
             role="button"
             tabindex="0"
             (click)="openDestinationDetail(dest)"
@@ -240,7 +240,7 @@
         <div class="home-trails-grid">
           <article
             class="mt-card home-trail-card"
-            *ngFor="let trail of curatedTrails"
+            *ngFor="let trail of curatedTrails; trackBy: trackById"
             role="button"
             tabindex="0"
             (click)="openTrailSheet(trail)"
@@ -277,7 +277,7 @@
           <button
             type="button"
             class="mt-card niche-card"
-            *ngFor="let niche of nicheExperiences"
+            *ngFor="let niche of nicheExperiences; trackBy: trackById"
             (click)="openNicheExperience(niche)"
           >
             <span class="niche-icon"><ion-icon aria-hidden="true" [name]="niche.icon"></ion-icon></span>
@@ -300,7 +300,7 @@
           <button
             type="button"
             class="mt-card home-event-tile"
-            *ngFor="let evt of upcomingPreviewEvents"
+            *ngFor="let evt of upcomingPreviewEvents; trackBy: trackById"
             (click)="openEventFromHome(evt)"
           >
             <span class="home-event-date">{{ formatCompactEventDate(evt.dateLabel) }}</span>
@@ -335,7 +335,7 @@
         <div class="home-news-grid">
           <article
             class="mt-card home-news-card"
-            *ngFor="let article of tourismNews.slice(0, 3)"
+            *ngFor="let article of tourismNews.slice(0, 3); trackBy: trackById"
             role="button"
             tabindex="0"
             (click)="openNewsSheet(article)"
@@ -402,7 +402,7 @@
             maxlength="160"
           >
         </label>
-        <div class="reward-row"><img class="mt-mascot-wave" src="assets/mytravel/wira-wave.png" [alt]="t(copy.wiraMascotAlt)"><span><b>{{ t(copy.verificationReviewTitle) }}</b><small>{{ t(copy.verificationReviewCopy) }}</small></span><strong>+{{ verificationTask.points }}<br>{{ language === 'EN' ? 'points' : 'mata' }}</strong></div>
+        <div class="reward-row"><img class="mt-mascot-wave" src="assets/mytravel/wira-wave.webp" [alt]="t(copy.wiraMascotAlt)"><span><b>{{ t(copy.verificationReviewTitle) }}</b><small>{{ t(copy.verificationReviewCopy) }}</small></span><strong>+{{ verificationTask.points }}<br>{{ language === 'EN' ? 'points' : 'mata' }}</strong></div>
         <button class="mt-primary" type="button" [disabled]="!verificationAnswer" (click)="submitVerification()">{{ t(copy.verificationSubmit) }}</button>
       </ng-container>
       <ng-template #noVerificationTask>
@@ -534,7 +534,7 @@
           <input type="search" [(ngModel)]="eventsSearchQuery" [placeholder]="t(copy.eventsSearchPlaceholder)">
         </div>
         <div class="events-list" *ngIf="filteredEvents.length > 0">
-          <article class="event-card" *ngFor="let event of filteredEvents">
+          <article class="event-card" *ngFor="let event of filteredEvents; trackBy: trackById">
             <button class="event-row" type="button" (click)="openEventDetail(event)">
               <span>{{ event.dateLabel }}</span>
               <div>
@@ -772,7 +772,7 @@
 
         <div appGlassSegments class="explore-filters explore-state-filters" role="tablist" [attr.aria-label]="t(copy.spotlightTitle)">
           <button
-            *ngFor="let st of exploreStates"
+            *ngFor="let st of exploreStates; trackBy: trackByText"
             type="button"
             [class.active]="exploreStateFilter === st"
             (click)="exploreStateFilter = st"
@@ -792,7 +792,7 @@
         <div class="explore-list" *ngIf="filteredDestinations.length > 0">
           <article
             class="explore-card explore-card-clickable"
-            *ngFor="let dest of filteredDestinations"
+            *ngFor="let dest of filteredDestinations; trackBy: trackById"
             tabindex="0"
             (click)="openDestinationDetail(dest)"
             (keydown.enter)="openDestinationDetail(dest)"
@@ -998,7 +998,7 @@
         <div class="news-sheet-list" *ngIf="filteredNews.length > 0">
           <article
             class="news-sheet-card"
-            *ngFor="let article of filteredNews"
+            *ngFor="let article of filteredNews; trackBy: trackById"
             role="button"
             tabindex="0"
             (click)="openNewsArticle(article)"

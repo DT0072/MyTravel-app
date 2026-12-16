@@ -630,9 +630,31 @@ export class Tab1Page implements OnDestroy {
     return this.heroDestinations[this.heroSlideIndex] ?? this.heroDestinations[0];
   }
 
+  private _filteredDestCache: { key: string; ref: TourismDestination[]; result: TourismDestination[] } | null = null;
+  private _spotlightDestCache: { key: string; ref: TourismDestination[]; result: TourismDestination[] } | null = null;
+  private _upcomingEventsCache: { len: number; ref: HomeEvent[]; result: HomeEvent[] } | null = null;
+  private _filteredNewsCache: { key: string; ref: TourismNewsItem[]; result: TourismNewsItem[] } | null = null;
+  private _filteredEventsCache: { key: string; ref: HomeEvent[]; result: HomeEvent[] } | null = null;
+
+  trackById(_index: number, item: { id: string }): string {
+    return item.id;
+  }
+
+  trackByIndex(index: number): number {
+    return index;
+  }
+
+  trackByText(_index: number, value: string): string {
+    return value;
+  }
+
   get filteredDestinations(): TourismDestination[] {
     const query = this.exploreSearchQuery.trim().toLowerCase();
-    return this.allDestinations
+    const key = `${this.allDestinations.length}|${this.exploreStateFilter}|${this.exploreCategory}|${query}`;
+    if (this._filteredDestCache && this._filteredDestCache.ref === this.allDestinations && this._filteredDestCache.key === key) {
+      return this._filteredDestCache.result;
+    }
+    const result = this.allDestinations
       .filter((d) => this.exploreStateFilter === 'All' || d.state.toLowerCase() === this.exploreStateFilter.toLowerCase())
       .filter((d) => this.exploreCategory === 'all' || d.category === this.exploreCategory)
       .filter((d) => {
@@ -648,9 +670,15 @@ export class Tab1Page implements OnDestroy {
         ].join(' ').toLowerCase();
         return haystack.includes(query);
       });
+    this._filteredDestCache = { key, ref: this.allDestinations, result };
+    return result;
   }
 
   get spotlightDestinations(): TourismDestination[] {
+    const key = `${this.allDestinations.length}|${this.spotlightState}`;
+    if (this._spotlightDestCache && this._spotlightDestCache.ref === this.allDestinations && this._spotlightDestCache.key === key) {
+      return this._spotlightDestCache.result;
+    }
     const pool = this.spotlightState === 'All'
       ? this.allDestinations
       : this.allDestinations.filter((d) => d.state.toLowerCase() === this.spotlightState.toLowerCase());
@@ -659,16 +687,27 @@ export class Tab1Page implements OnDestroy {
       const scoreB = (b.backgroundStory ? 4 : 0) + (b.curatedVM2026 ? 2 : 0) + (b.image.startsWith('https://') ? 1 : 0);
       return scoreB - scoreA;
     });
-    return prioritized.slice(0, 6);
+    const result = prioritized.slice(0, 6);
+    this._spotlightDestCache = { key, ref: this.allDestinations, result };
+    return result;
   }
 
   get upcomingPreviewEvents(): HomeEvent[] {
-    return this.events.slice(0, 4);
+    if (this._upcomingEventsCache && this._upcomingEventsCache.ref === this.events && this._upcomingEventsCache.len === this.events.length) {
+      return this._upcomingEventsCache.result;
+    }
+    const result = this.events.slice(0, 4);
+    this._upcomingEventsCache = { len: this.events.length, ref: this.events, result };
+    return result;
   }
 
   get filteredNews(): TourismNewsItem[] {
     const query = this.newsSearchQuery.trim().toLowerCase();
-    return this.tourismNews
+    const key = `${this.tourismNews.length}|${this.newsFilterTab}|${this.newsMonthFilter}|${query}`;
+    if (this._filteredNewsCache && this._filteredNewsCache.ref === this.tourismNews && this._filteredNewsCache.key === key) {
+      return this._filteredNewsCache.result;
+    }
+    const result = this.tourismNews
       .filter((item) => this.newsFilterTab === 'all' || item.category === this.newsFilterTab)
       .filter((item) => this.newsMonthFilter === 'all' || item.month === this.newsMonthFilter)
       .filter((item) => {
@@ -683,6 +722,8 @@ export class Tab1Page implements OnDestroy {
         ].join(' ').toLowerCase();
         return haystack.includes(query);
       });
+    this._filteredNewsCache = { key, ref: this.tourismNews, result };
+    return result;
   }
 
   get wiraSpeechText(): string {
@@ -824,7 +865,11 @@ export class Tab1Page implements OnDestroy {
 
   get filteredEvents(): HomeEvent[] {
     const query = this.eventsSearchQuery.trim().toLowerCase();
-    return this.events
+    const key = `${this.events.length}|${this.eventsFilterTab}|${query}`;
+    if (this._filteredEventsCache && this._filteredEventsCache.ref === this.events && this._filteredEventsCache.key === key) {
+      return this._filteredEventsCache.result;
+    }
+    const result = this.events
       .filter((e) => {
         if (this.eventsFilterTab === 'webinars') return e.eventType === 'webinar';
         if (this.eventsFilterTab === 'events') return e.eventType !== 'webinar';
@@ -835,6 +880,8 @@ export class Tab1Page implements OnDestroy {
         const haystack = [e.title.EN, e.title.BM, e.description.EN, e.description.BM, e.venue, e.state, e.organizer ?? ''].join(' ').toLowerCase();
         return haystack.includes(query);
       });
+    this._filteredEventsCache = { key, ref: this.events, result };
+    return result;
   }
 
   openNicheExperience(niche: NicheExperienceCard): void {

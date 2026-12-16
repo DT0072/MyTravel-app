@@ -319,7 +319,7 @@ const VM2026_REWARDS_CATALOG: RedeemableReward[] = [
     id: 'reward-wira-manja-badge',
     cost: 80,
     code: 'VM26-WIRA-01',
-    image: 'assets/mytravel/wira-wave.png',
+    image: 'assets/mytravel/wira-wave.webp',
     title: { EN: 'Wira & Manja Digital Badge', BM: 'Lencana Digital Wira & Manja' },
     subtitle: { EN: 'Official VM2026 profile seal & digital passport frame.', BM: 'Mohor profil VM2026 rasmi & bingkai pasport digital.' },
   },
@@ -343,7 +343,7 @@ const VM2026_REWARDS_CATALOG: RedeemableReward[] = [
     id: 'reward-vm2026-ambassador',
     cost: 1000,
     code: 'VM26-AMB-PRO',
-    image: 'assets/mytravel/manja-cheer.png',
+    image: 'assets/mytravel/manja-cheer.webp',
     title: { EN: 'VM2026 Sustainable Ambassador', BM: 'Duta Lestari VM2026' },
     subtitle: { EN: 'Exclusive national tourism ambassador badge & partner perks.', BM: 'Lencana duta pelancongan negara eksklusif & ganjaran rakan kongsi.' },
   },
@@ -481,13 +481,36 @@ export class Tab4Page implements OnDestroy {
     return this.language === 'BM' ? 'Disahkan Firebase' : 'Firebase Verified';
   }
 
+  private _filteredTxCache: { key: string; ref: ProfileTransaction[]; result: ProfileTransaction[] } | null = null;
+  private _stateStampsCache: { key: string; ref: ProfileStamp[]; result: ProfileStamp[] } | null = null;
+  private _federalStampsCache: { key: string; ref: ProfileStamp[]; result: ProfileStamp[] } | null = null;
+
+  trackById(_index: number, item: { id: string }): string {
+    return item.id;
+  }
+
+  trackByIndex(index: number): number {
+    return index;
+  }
+
+  trackByText(_index: number, value: string): string {
+    return value;
+  }
+
   get filteredTransactions(): ProfileTransaction[] {
     if (this.transactionFilter === 'All') {
       return this.transactions;
     }
-
-    return this.transactions.filter((transaction) => transaction.status === this.transactionFilter);
+    const key = `${this.transactions.length}|${this.transactionFilter}`;
+    if (this._filteredTxCache && this._filteredTxCache.ref === this.transactions && this._filteredTxCache.key === key) {
+      return this._filteredTxCache.result;
+    }
+    const result = this.transactions.filter((transaction) => transaction.status === this.transactionFilter);
+    this._filteredTxCache = { key, ref: this.transactions, result };
+    return result;
   }
+
+  private readonly federalOrder = ['kuala-lumpur', 'putrajaya', 'labuan'];
 
   get filteredStamps(): ProfileStamp[] {
     if (this.passportFilter === 'All') {
@@ -495,6 +518,109 @@ export class Tab4Page implements OnDestroy {
     }
 
     return this.stamps.filter((stamp) => stamp.region === (this.passportFilter === 'States' ? 'state' : 'federal'));
+  }
+
+  get stateStamps(): ProfileStamp[] {
+    const key = `${this.stamps.length}|${this.language}`;
+    if (this._stateStampsCache && this._stateStampsCache.ref === this.stamps && this._stateStampsCache.key === key) {
+      return this._stateStampsCache.result;
+    }
+    const result = this.stamps
+      .filter((stamp) => stamp.region === 'state')
+      .sort((a, b) => this.stampDisplayName(a).localeCompare(this.stampDisplayName(b)));
+    this._stateStampsCache = { key, ref: this.stamps, result };
+    return result;
+  }
+
+  get federalStamps(): ProfileStamp[] {
+    const key = `${this.stamps.length}`;
+    if (this._federalStampsCache && this._federalStampsCache.ref === this.stamps && this._federalStampsCache.key === key) {
+      return this._federalStampsCache.result;
+    }
+    const result = this.stamps
+      .filter((stamp) => stamp.region === 'federal')
+      .sort((a, b) => {
+        const ai = this.federalOrder.indexOf(a.id);
+        const bi = this.federalOrder.indexOf(b.id);
+        return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+      });
+    this._federalStampsCache = { key, ref: this.stamps, result };
+    return result;
+  }
+
+  get showStateSection(): boolean {
+    return (this.passportFilter === 'All' || this.passportFilter === 'States') && this.stateStamps.length > 0;
+  }
+
+  get showFederalSection(): boolean {
+    return (this.passportFilter === 'All' || this.passportFilter === 'Federal Territories') && this.federalStamps.length > 0;
+  }
+
+  get showFeatureAfterStates(): boolean {
+    if (!this.showStateSection) {
+      return false;
+    }
+    if (!this.showFederalSection) {
+      return true;
+    }
+    return this.selectedStamp?.region !== 'federal';
+  }
+
+  stampDisplayName(stamp: ProfileStamp): string {
+    if (stamp.id === 'penang' && this.language === 'BM') {
+      return 'Pulau Pinang';
+    }
+    return stamp.name;
+  }
+
+  stampSealConfig(stamp: ProfileStamp): {
+    color: string;
+    topText: string;
+    bottomText: string;
+    emblem: 'fortress' | 'heritage' | 'towers' | 'mosque' | 'mountain' | 'palace' | 'nature';
+  } {
+    const configs: Record<string, { color: string; topText: string; bottomText: string; emblem: 'fortress' | 'heritage' | 'towers' | 'mosque' | 'mountain' | 'palace' | 'nature' }> = {
+      melaka: { color: '#174ea6', topText: 'MELAKA', bottomText: 'WARISAN DUNIA', emblem: 'fortress' },
+      penang: { color: '#6b21a8', topText: 'PULAU PINANG', bottomText: 'GEORGE TOWN', emblem: 'heritage' },
+      perlis: { color: '#d92d20', topText: 'PERLIS', bottomText: 'NEGERI INDAH', emblem: 'mountain' },
+      selangor: { color: '#ea8c00', topText: 'SELANGOR', bottomText: 'BERSEJARAH', emblem: 'mosque' },
+      'kuala-lumpur': { color: '#d92d20', topText: 'KUALA LUMPUR', bottomText: 'WILAYAH PERSEKUTUAN', emblem: 'towers' },
+      johor: { color: '#1d4ed8', topText: 'JOHOR', bottomText: 'DARUL TAZIM', emblem: 'palace' },
+      kedah: { color: '#15803d', topText: 'KEDAH', bottomText: 'JELAPANG PADI', emblem: 'nature' },
+      kelantan: { color: '#b45309', topText: 'KELANTAN', bottomText: 'SERAMBI MEKAH', emblem: 'palace' },
+      'negeri-sembilan': { color: '#b91c1c', topText: 'N. SEMBILAN', bottomText: 'ADAT PERPATIH', emblem: 'palace' },
+      pahang: { color: '#0f766e', topText: 'PAHANG', bottomText: 'TAMAN NEGARA', emblem: 'nature' },
+      perak: { color: '#0369a1', topText: 'PERAK', bottomText: 'DARUL RIDZUAN', emblem: 'heritage' },
+      sabah: { color: '#0284c7', topText: 'SABAH', bottomText: 'NEGERI DI BAWAH BAYU', emblem: 'mountain' },
+      sarawak: { color: '#c2410c', topText: 'SARAWAK', bottomText: 'BUMI KENYALANG', emblem: 'nature' },
+      terengganu: { color: '#0e7490', topText: 'TERENGGANU', bottomText: 'PESISIR INDAH', emblem: 'mosque' },
+      putrajaya: { color: '#be185d', topText: 'PUTRAJAYA', bottomText: 'BANDAR PINTAR', emblem: 'mosque' },
+      labuan: { color: '#1e40af', topText: 'LABUAN', bottomText: 'MUTIARA LAUT', emblem: 'heritage' },
+    };
+    return configs[stamp.id] ?? {
+      color: '#174ea6',
+      topText: stamp.name.toUpperCase(),
+      bottomText: 'MALAYSIA',
+      emblem: 'heritage',
+    };
+  }
+
+  formatStampEarnedDate(unlockedAt?: string): string {
+    if (!unlockedAt) {
+      return this.language === 'BM' ? 'Cop dikumpul' : 'Stamp collected';
+    }
+    const parsed = new Date(`${unlockedAt}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) {
+      return this.language === 'BM' ? `Diperoleh pada ${unlockedAt}` : `Earned on ${unlockedAt}`;
+    }
+    const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthsBm = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+    const day = parsed.getDate();
+    const month = (this.language === 'BM' ? monthsBm : monthsEn)[parsed.getMonth()];
+    const year = parsed.getFullYear();
+    return this.language === 'BM'
+      ? `Diperoleh pada ${day} ${month} ${year}`
+      : `Earned on ${day} ${month} ${year}`;
   }
 
   get passportTotalCount(): number {
@@ -1195,7 +1321,7 @@ export class Tab4Page implements OnDestroy {
         description: this.copy.missionHeritageCopy,
         progress: this.progressLabel(challengeProgress.heritageProgress, challengeProgress.heritageTarget),
         reward: this.pointRewardLabel(120),
-        image: 'assets/mytravel/wira-walk.png',
+        image: 'assets/mytravel/wira-walk.webp',
         progressWidth: this.progressWidth(challengeProgress.heritageProgress, challengeProgress.heritageTarget),
       },
       {
@@ -1203,7 +1329,7 @@ export class Tab4Page implements OnDestroy {
         description: this.copy.missionCommunityCopy,
         progress: this.progressLabel(challengeProgress.communityProgress, challengeProgress.communityTarget),
         reward: this.pointRewardLabel(80),
-        image: 'assets/mytravel/manja-cheer.png',
+        image: 'assets/mytravel/manja-cheer.webp',
         progressWidth: this.progressWidth(challengeProgress.communityProgress, challengeProgress.communityTarget),
       },
       {
@@ -1211,7 +1337,7 @@ export class Tab4Page implements OnDestroy {
         description: this.copy.missionExploreCopy,
         progress: this.progressLabel(challengeProgress.passportProgress, challengeProgress.passportTarget),
         reward: this.pointRewardLabel(60),
-        image: 'assets/mytravel/manja-guide.png',
+        image: 'assets/mytravel/manja-guide.webp',
         progressWidth: this.progressWidth(challengeProgress.passportProgress, challengeProgress.passportTarget),
       },
     ];

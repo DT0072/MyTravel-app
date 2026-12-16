@@ -264,6 +264,7 @@ export class PassportService {
   constructor() {
     this.auth.currentUser$.subscribe((user) => {
       if (user && !user.isGuest) {
+        this.stampsSubject.next(DEFAULT_STAMPS.map((stamp) => ({ ...stamp })));
         void this.syncFromFirestore(user.uid);
       } else {
         this.stampsSubject.next(createLockedStamps());
@@ -421,16 +422,22 @@ export class PassportService {
       }
 
       const unlockedIds = new Set<string>();
+      const unlockedDates = new Map<string, string>();
       snap.forEach((docSnap) => {
         const data = docSnap.data();
         if (data && data['unlocked']) {
-          unlockedIds.add(data['stampId'] || docSnap.id);
+          const id = data['stampId'] || docSnap.id;
+          unlockedIds.add(id);
+          if (typeof data['unlockedAt'] === 'string' && data['unlockedAt']) {
+            unlockedDates.set(id, data['unlockedAt']);
+          }
         }
       });
 
       const updated = DEFAULT_STAMPS.map((stamp) => ({
         ...stamp,
         active: unlockedIds.has(stamp.id) || stamp.active,
+        unlockedAt: unlockedDates.get(stamp.id) || stamp.unlockedAt,
       }));
 
       this.stampsSubject.next(updated);

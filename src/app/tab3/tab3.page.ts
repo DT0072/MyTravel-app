@@ -18,6 +18,10 @@ import { FirebaseService } from '../services/firebase.service';
 import { RemoteCommunityPost, RemoteTravelNotice, TourismDataService } from '../services/tourism-data.service';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
 import {
+  getTransitReadableTextColor,
+  resolveRapidKlLineColor,
+} from '../shared/utils/transport-mode-icon';
+import {
   buildVerificationProgress,
   getNextVerificationTask,
   SEEDED_VERIFICATION_TASKS,
@@ -730,17 +734,46 @@ export class Tab3Page implements OnDestroy {
     this.language = this.accessibilityPreferencesService.setLanguage(language).language;
   }
 
+  private _filteredNoticesCache: { key: string; ref: CommunityNotice[]; result: CommunityNotice[] } | null = null;
+  private _filteredPostsCache: { key: string; ref: CommunityPost[]; result: CommunityPost[] } | null = null;
+  private _featuredCreatorsCache: { key: string; ref: CommunityPost[]; result: Array<{ name: string; initials: string; state: string; postCount: number; followed: boolean }> } | null = null;
+
+  trackById(_index: number, item: { id: string }): string {
+    return item.id;
+  }
+
+  trackByName(_index: number, item: { name: string }): string {
+    return item.name;
+  }
+
+  trackByIndex(index: number): number {
+    return index;
+  }
+
+  trackByText(_index: number, value: string): string {
+    return value;
+  }
+
   get filteredNotices(): CommunityNotice[] {
     if (this.noticeFilter === 'All') {
       return this.notices;
     }
-
-    return this.notices.filter((notice) => notice.category === this.noticeFilter);
+    const key = `${this.notices.length}|${this.noticeFilter}`;
+    if (this._filteredNoticesCache && this._filteredNoticesCache.ref === this.notices && this._filteredNoticesCache.key === key) {
+      return this._filteredNoticesCache.result;
+    }
+    const result = this.notices.filter((notice) => notice.category === this.noticeFilter);
+    this._filteredNoticesCache = { key, ref: this.notices, result };
+    return result;
   }
 
   get filteredPosts(): CommunityPost[] {
     const query = this.searchQuery.trim().replace(/^#/, '').toLowerCase();
-    return [...this.posts]
+    const key = `${this.posts.length}|${this.feedScope}|${this.filterState}|${this.filterCategory}|${this.postSort}|${query}|${this.followedAuthors.size}|${this.savedPostIds.size}`;
+    if (this._filteredPostsCache && this._filteredPostsCache.ref === this.posts && this._filteredPostsCache.key === key) {
+      return this._filteredPostsCache.result;
+    }
+    const result = [...this.posts]
       .filter((post) => {
         if (this.feedScope === 'following') {
           return this.followedAuthors.has(this.postAuthorLabel(post));
@@ -772,6 +805,8 @@ export class Tab3Page implements OnDestroy {
         return haystack.includes(query);
       })
       .sort((left, right) => this.comparePosts(left, right));
+    this._filteredPostsCache = { key, ref: this.posts, result };
+    return result;
   }
 
   get followingFeedCount(): number {
@@ -783,6 +818,10 @@ export class Tab3Page implements OnDestroy {
   }
 
   get featuredCreators(): Array<{ name: string; initials: string; state: string; postCount: number; followed: boolean }> {
+    const key = `${this.posts.length}|${this.followedAuthors.size}|${this.language}`;
+    if (this._featuredCreatorsCache && this._featuredCreatorsCache.ref === this.posts && this._featuredCreatorsCache.key === key) {
+      return this._featuredCreatorsCache.result;
+    }
     const counts = new Map<string, { initials: string; state: string; count: number }>();
     for (const post of this.posts) {
       const label = this.postAuthorLabel(post);
@@ -798,7 +837,7 @@ export class Tab3Page implements OnDestroy {
         });
       }
     }
-    return Array.from(counts.entries())
+    const result = Array.from(counts.entries())
       .map(([name, meta]) => ({
         name,
         initials: meta.initials,
@@ -808,6 +847,8 @@ export class Tab3Page implements OnDestroy {
       }))
       .sort((a, b) => Number(b.followed) - Number(a.followed) || b.postCount - a.postCount)
       .slice(0, 8);
+    this._featuredCreatorsCache = { key, ref: this.posts, result };
+    return result;
   }
 
   setFeedScope(scope: FeedScope): void {
@@ -2042,5 +2083,10 @@ export class Tab3Page implements OnDestroy {
 
   private isNoticeFilter(value: string | null): value is NoticeFilter {
     return value === 'All' || value === 'Transit' || value === 'Destinations' || value === 'Weather';
+  }
+
+  transitTipColor(tip?: LocalizedText): string {
+    const raw = tip ? `${tip.EN} ${tip.BM}` : '';
+    return getTransitReadableTextColor(resolveRapidKlLineColor(raw));
   }
 }

@@ -25,6 +25,10 @@ import {
   RouteLegDetail,
   RouteOption,
 } from '../../services/navigation.service';
+import {
+  RAPIDKL_LINE_COLORS,
+  resolveRapidKlLineColor,
+} from '../../shared/utils/transport-mode-icon';
 
 @Component({
   selector: 'app-live-transit-map',
@@ -41,13 +45,17 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
   @Input() legs: RouteLegDetail[] = [];
   @Input() alternativeRoutes: RouteOption[] = [];
   @Input() activeRouteIndex = 0;
-  @Input() routeColor = '#0b57d0';
+  @Input() routeColor: string = RAPIDKL_LINE_COLORS.RAPID_BUS;
   @Input() centerLat = 3.139;
   @Input() centerLng = 101.6869;
+  @Input() userLat: number | null = null;
+  @Input() userLng: number | null = null;
+  @Input() userLabel = '';
   @Input() compact = false;
   @Input() language: AppLanguage = 'EN';
 
   @Output() routeSelect = new EventEmitter<number>();
+  @Output() locateUser = new EventEmitter<void>();
 
   private readonly gtfsRealtime = inject(GtfsRealtimeService);
   private readonly navService = inject(NavigationService);
@@ -56,6 +64,7 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
   private map: L.Map | null = null;
   private vehicleLayer = L.layerGroup();
   private routeLayer = L.layerGroup();
+  private userLayer = L.layerGroup();
   private rtSub?: Subscription;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private initTimers: ReturnType<typeof setTimeout>[] = [];
@@ -97,8 +106,12 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
       || changes['centerLat']
       || changes['centerLng']
       || changes['routeColor']
+      || changes['userLat']
+      || changes['userLng']
+      || changes['userLabel']
     ) {
       this.renderRouteAndFocus();
+      this.renderUserLocation();
       this.renderLiveVehicles(this.snapshot.vehicles);
     }
   }
@@ -135,6 +148,9 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
 
   recenterMap(event: Event): void {
     event.stopPropagation();
+    if (this.locateUser.observed && this.alternativeRoutes.length === 0 && this.waypoints.length < 2) {
+      this.locateUser.emit();
+    }
     this.renderRouteAndFocus();
   }
 
@@ -174,8 +190,10 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
 
     this.routeLayer.addTo(this.map);
     this.vehicleLayer.addTo(this.map);
+    this.userLayer.addTo(this.map);
 
     this.renderRouteAndFocus();
+    this.renderUserLocation();
     this.renderLiveVehicles(this.snapshot.vehicles);
 
     this.initTimers.push(
@@ -329,14 +347,51 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
     }
 
     // 3. Single hub focus mode
-    const singleIcon = L.divIcon({
-      className: 'mt-map-endpoint-icon',
-      html: `<span class="mt-pin origin">●</span>`,
-      iconSize: [24, 24],
-      iconAnchor: [12, 12],
-    });
-    L.marker([this.centerLat, this.centerLng], { icon: singleIcon }).addTo(this.routeLayer);
+    const isFocusedOnUser =
+      this.userLat !== null
+      && this.userLng !== null
+      && Math.abs(this.userLat - this.centerLat) < 0.0005
+      && Math.abs(this.userLng - this.centerLng) < 0.0005;
+    if (!isFocusedOnUser) {
+      const singleIcon = L.divIcon({
+        className: 'mt-map-endpoint-icon',
+        html: `<span class="mt-pin origin">●</span>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+      L.marker([this.centerLat, this.centerLng], { icon: singleIcon }).addTo(this.routeLayer);
+    }
     this.map.setView([this.centerLat, this.centerLng], this.compact ? 13 : 14, { animate: false });
+  }
+
+  private renderUserLocation(): void {
+    if (!this.map || this.destroyed) {
+      return;
+    }
+    this.userLayer.clearLayers();
+    if (this.userLat === null || this.userLng === null) {
+      return;
+    }
+    L.circleMarker([this.userLat, this.userLng], {
+      radius: 16,
+      color: '#007aff',
+      weight: 1,
+      opacity: 0.35,
+      fillColor: '#007aff',
+      fillOpacity: 0.16,
+      interactive: false,
+    }).addTo(this.userLayer);
+
+    const label = this.userLabel || (this.language === 'BM' ? 'Lokasi Semasa Anda' : 'Your Current Location');
+    L.circleMarker([this.userLat, this.userLng], {
+      radius: 7,
+      color: '#ffffff',
+      weight: 2.5,
+      fillColor: '#007aff',
+      fillOpacity: 1,
+    })
+      .bindPopup(`<strong>${this.escapeHtml(label)}</strong>`)
+      .addTo(this.userLayer);
   }
 
   private drawDetailedLegsOrWaypoints(
@@ -572,10 +627,10 @@ export class LiveTransitMapComponent implements AfterViewInit, OnChanges, OnDest
     for (const { v } of sorted) {
       const color =
         v.feed === 'ktmb'
-          ? '#1e40af'
+          ? RAPIDKL_LINE_COLORS.KTM_SEREMBAN
           : v.feed === 'rapid-kl-bus-mrtfeeder'
-            ? '#0d9488'
-            : '#0b57d0';
+            ? RAPIDKL_LINE_COLORS.MRT_FEEDER_BUS
+            : resolveRapidKlLineColor(v.routeId || '', RAPIDKL_LINE_COLORS.RAPID_BUS);
       const speedKmh = v.speedMps !== null ? Math.round(v.speedMps * 3.6) : null;
       const routeTag = v.routeId ? this.escapeHtml(v.routeId) : (v.feed === 'ktmb' ? 'KTMB' : 'Rapid Bus');
       const marker = L.circleMarker([v.lat, v.lon], {

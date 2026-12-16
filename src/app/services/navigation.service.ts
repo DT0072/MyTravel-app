@@ -17,7 +17,7 @@ export interface NavigationRequest {
 
 export interface RouteLegDetail {
   type: 'walk' | 'transit';
-  icon: 'walk-outline' | 'bus-outline' | 'train-outline';
+  icon: 'walk-outline' | 'bus-outline' | 'train-outline' | 'boat-outline';
   badgeLabel: string;
   badgeColor: string;
   headsign?: string;
@@ -116,7 +116,7 @@ const SERVICE_STATUSES: (SeededServiceStatus & {
 })[] = [
   {
     line: 'MRT Kajang Line',
-    color: '#0b57d0',
+    color: '#047940',
     route: {
       EN: 'Sungai Buloh to Kajang',
       BM: 'Sungai Buloh ke Kajang',
@@ -134,7 +134,7 @@ const SERVICE_STATUSES: (SeededServiceStatus & {
   },
   {
     line: 'LRT Kelana Jaya',
-    color: '#d93025',
+    color: '#E31E24',
     route: {
       EN: 'Gombak to Putra Heights',
       BM: 'Gombak ke Putra Heights',
@@ -151,26 +151,8 @@ const SERVICE_STATUSES: (SeededServiceStatus & {
     },
   },
   {
-    line: 'Monorail',
-    color: '#188038',
-    route: {
-      EN: 'KL Sentral to Titiwangsa',
-      BM: 'KL Sentral ke Titiwangsa',
-    },
-    state: {
-      EN: 'Good service',
-      BM: 'Perkhidmatan baik',
-    },
-    headway: { EN: 'Every 6 min', BM: 'Setiap 6 minit' },
-    crowding: { EN: 'Light', BM: 'Lancar' },
-    advisory: {
-      EN: '4-car trains active on Bukit Bintang tourism corridor.',
-      BM: 'Tren 4 gerabak aktif di koridor pelancongan Bukit Bintang.',
-    },
-  },
-  {
     line: 'MRT Putrajaya Line',
-    color: '#d97706',
+    color: '#F9C80E',
     route: {
       EN: 'Kwasa Damansara to Putrajaya Sentral',
       BM: 'Kwasa Damansara ke Putrajaya Sentral',
@@ -187,8 +169,62 @@ const SERVICE_STATUSES: (SeededServiceStatus & {
     },
   },
   {
+    line: 'LRT Ampang & Sri Petaling',
+    color: '#F68B1F',
+    route: {
+      EN: 'Sentul Timur to Ampang & Putra Heights',
+      BM: 'Sentul Timur ke Ampang & Putra Heights',
+    },
+    state: {
+      EN: 'Running normally',
+      BM: 'Beroperasi seperti biasa',
+    },
+    headway: { EN: 'Every 4–5 min', BM: 'Setiap 4–5 minit' },
+    crowding: { EN: 'Moderate', BM: 'Sederhana' },
+    advisory: {
+      EN: 'Seamless interchange available at Masjid Jamek, Plaza Rakyat & Chan Sow Lin.',
+      BM: 'Pertukaran lancar tersedia di Masjid Jamek, Plaza Rakyat & Chan Sow Lin.',
+    },
+  },
+  {
+    line: 'KL Monorail',
+    color: '#8CC63F',
+    route: {
+      EN: 'KL Sentral to Titiwangsa',
+      BM: 'KL Sentral ke Titiwangsa',
+    },
+    state: {
+      EN: 'Good service',
+      BM: 'Perkhidmatan baik',
+    },
+    headway: { EN: 'Every 6 min', BM: 'Setiap 6 minit' },
+    crowding: { EN: 'Light', BM: 'Lancar' },
+    advisory: {
+      EN: '4-car trains active on Bukit Bintang tourism corridor.',
+      BM: 'Tren 4 gerabak aktif di koridor pelancongan Bukit Bintang.',
+    },
+  },
+  {
+    line: 'BRT Sunway Line',
+    color: '#115740',
+    route: {
+      EN: 'Sunway-Setia Jaya to USJ 7',
+      BM: 'Sunway-Setia Jaya ke USJ 7',
+    },
+    state: {
+      EN: 'Running normally',
+      BM: 'Beroperasi seperti biasa',
+    },
+    headway: { EN: 'Every 5 min', BM: 'Setiap 5 minit' },
+    crowding: { EN: 'Light', BM: 'Lancar' },
+    advisory: {
+      EN: 'Elevated electric BRT serving SunMed, SunU-Monash & Sunway Lagoon.',
+      BM: 'BRT elektrik bertingkat menghubungkan SunMed, SunU-Monash & Sunway Lagoon.',
+    },
+  },
+  {
     line: 'KTM Komuter & ETS',
-    color: '#1e40af',
+    color: '#0054A6',
     route: {
       EN: 'Batu Caves – KL Sentral – Northern ETS',
       BM: 'Batu Caves – KL Sentral – ETS Utara',
@@ -205,8 +241,26 @@ const SERVICE_STATUSES: (SeededServiceStatus & {
     },
   },
   {
+    line: 'ERL KLIA Ekspres & Transit',
+    color: '#8B2384',
+    route: {
+      EN: 'KL Sentral to Putrajaya & KLIA T1/T2',
+      BM: 'KL Sentral ke Putrajaya & KLIA T1/T2',
+    },
+    state: {
+      EN: 'On schedule',
+      BM: 'Mengikut jadual',
+    },
+    headway: { EN: 'Every 15–20 min', BM: 'Setiap 15–20 minit' },
+    crowding: { EN: 'Light', BM: 'Lancar' },
+    advisory: {
+      EN: '28-minute non-stop airport rail link from KL Sentral Departure Hall.',
+      BM: 'Sambungan rel lapangan terbang tanpa henti 28 minit dari KL Sentral.',
+    },
+  },
+  {
     line: 'Rapid Bus & GoKL',
-    color: '#0d9488',
+    color: '#0055A5',
     route: {
       EN: 'Klang Valley, Penang CAT & Panorama Melaka',
       BM: 'Lembah Klang, Penang CAT & Panorama Melaka',
@@ -227,13 +281,23 @@ const SERVICE_STATUSES: (SeededServiceStatus & {
 export const MALAYSIA_TRANSIT_LOCATIONS: TransitLocationSuggestion[] = [
   { name: 'KL Sentral', subtitle: 'National Rail & ERL Transit Hub', state: 'Kuala Lumpur', lat: 3.1342, lng: 101.6861 },
   { name: 'Mid Valley Megamall', subtitle: 'Lingkaran Syed Putra · KTM & LRT Abdullah Hukum', state: 'Kuala Lumpur', lat: 3.1177, lng: 101.6774 },
-  { name: 'Sunway University', subtitle: 'Bandar Sunway · BRT Sunmed Station', state: 'Selangor', lat: 3.0672, lng: 101.6038 },
+  { name: 'Sunway Medical Centre', subtitle: 'Bandar Sunway · BRT SunMed Station', state: 'Selangor', lat: 3.0659, lng: 101.6085 },
+  { name: 'Sunway Sanctuary', subtitle: 'Bandar Sunway · Senior Living & Sunway Medical', state: 'Selangor', lat: 3.0655, lng: 101.6091 },
+  { name: "Taylor's University Lakeside Campus", subtitle: 'Bandar Sunway · Subang Jaya · RapidKL Bus 770 / T792', state: 'Selangor', lat: 3.0649, lng: 101.6166 },
+  { name: 'Sunway University', subtitle: 'Bandar Sunway · BRT SunU-Monash Station', state: 'Selangor', lat: 3.0672, lng: 101.6038 },
   { name: 'Sunway Pyramid', subtitle: 'Bandar Sunway · BRT Sunway Lagoon', state: 'Selangor', lat: 3.0733, lng: 101.6078 },
+  { name: 'Sunway Lagoon', subtitle: 'Bandar Sunway · BRT Sunway Lagoon Station', state: 'Selangor', lat: 3.0695, lng: 101.6068 },
+  { name: 'Monash University Malaysia', subtitle: 'Bandar Sunway · BRT SunU-Monash Station', state: 'Selangor', lat: 3.0650, lng: 101.6009 },
+  { name: 'Subang Jaya Medical Centre (SJMC)', subtitle: 'SS12 Subang Jaya · KTM & LRT Subang Jaya', state: 'Selangor', lat: 3.0793, lng: 101.5929 },
+  { name: 'University of Malaya (UM)', subtitle: 'Kuala Lumpur · LRT Universiti & MRT Phileo Damansara', state: 'Kuala Lumpur', lat: 3.1209, lng: 101.6538 },
+  { name: 'Hospital Kuala Lumpur (HKL)', subtitle: 'Jalan Pahang · MRT Hospital Kuala Lumpur', state: 'Kuala Lumpur', lat: 3.1714, lng: 101.7014 },
   { name: 'Pasar Seni', subtitle: 'Central Market · LRT & MRT Interchange', state: 'Kuala Lumpur', lat: 3.1424, lng: 101.6956 },
   { name: 'KLCC', subtitle: 'Petronas Twin Towers · LRT Kelana Jaya', state: 'Kuala Lumpur', lat: 3.1579, lng: 101.7116 },
   { name: 'Bukit Bintang', subtitle: 'MRT Kajang & KL Monorail Hub', state: 'Kuala Lumpur', lat: 3.1466, lng: 101.7112 },
   { name: 'Tun Razak Exchange (TRX)', subtitle: 'MRT Kajang & Putrajaya Interchange', state: 'Kuala Lumpur', lat: 3.1425, lng: 101.7186 },
   { name: '1 Utama Shopping Centre', subtitle: 'Bandar Utama · MRT Kajang Line', state: 'Selangor', lat: 3.1481, lng: 101.6157 },
+  { name: 'Pavilion Bukit Jalil', subtitle: 'Bukit Jalil · LRT Awan Besar & RapidKL T580', state: 'Kuala Lumpur', lat: 3.0507, lng: 101.6709 },
+  { name: 'IOI City Mall', subtitle: 'Putrajaya · Serdang · RapidKL Bus', state: 'Putrajaya', lat: 2.9704, lng: 101.7136 },
   { name: 'Subang Jaya', subtitle: 'LRT Kelana Jaya & KTM Port Klang Interchange', state: 'Selangor', lat: 3.0846, lng: 101.5880 },
   { name: 'TBS (Terminal Bersepadu Selatan)', subtitle: 'Bandar Tasik Selatan · LRT, KTM & ERL', state: 'Kuala Lumpur', lat: 3.0776, lng: 101.7112 },
   { name: 'Dataran Merdeka', subtitle: 'Heritage Square · LRT Masjid Jamek', state: 'Kuala Lumpur', lat: 3.1489, lng: 101.6937 },
@@ -292,7 +356,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Direct Kajang Line connection with one interchange',
         BM: 'Sambungan terus Laluan Kajang dengan satu pertukaran',
       },
-      color: '#0b57d0',
+      color: '#047940',
       durationMinutes: 26,
       fare: 'RM2.80',
       walkMeters: 260,
@@ -309,7 +373,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Shortest walking transfer through covered concourse',
         BM: 'Pertukaran berjalan kaki paling singkat melalui ruang legar berbumbung',
       },
-      color: '#1967d2',
+      color: '#F9C80E',
       durationMinutes: 31,
       fare: 'RM2.50',
       walkMeters: 140,
@@ -326,7 +390,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'MRT ride with feeder bus for the last stretch',
         BM: 'Perjalanan MRT dengan bas pengantara untuk bahagian akhir',
       },
-      color: '#4285f4',
+      color: '#047940',
       durationMinutes: 34,
       fare: 'RM2.10',
       walkMeters: 110,
@@ -345,7 +409,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Fast Kelana Jaya Line trip with timed transfer',
         BM: 'Perjalanan pantas Laluan Kelana Jaya dengan pertukaran berjadual',
       },
-      color: '#d93025',
+      color: '#E31E24',
       durationMinutes: 24,
       fare: 'RM2.60',
       walkMeters: 250,
@@ -362,7 +426,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Less walking by using the street-level pedestrian link',
         BM: 'Kurang berjalan dengan menggunakan laluan pejalan kaki aras jalan',
       },
-      color: '#ea4335',
+      color: '#F68B1F',
       durationMinutes: 29,
       fare: 'RM2.40',
       walkMeters: 120,
@@ -379,7 +443,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'LRT option that links directly to bus interchange bays',
         BM: 'Pilihan LRT yang bersambung terus ke teluk pertukaran bas',
       },
-      color: '#f28b82',
+      color: '#7A2519',
       durationMinutes: 33,
       fare: 'RM2.10',
       walkMeters: 180,
@@ -398,7 +462,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Commuter rail trip with direct platform transfer',
         BM: 'Perjalanan rel komuter dengan pertukaran platform terus',
       },
-      color: '#188038',
+      color: '#0054A6',
       durationMinutes: 30,
       fare: 'RM3.00',
       walkMeters: 300,
@@ -415,7 +479,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Lower walking route using the station shuttle connection',
         BM: 'Laluan kurang berjalan menggunakan sambungan shuttle stesen',
       },
-      color: '#34a853',
+      color: '#DC241F',
       durationMinutes: 36,
       fare: 'RM2.70',
       walkMeters: 130,
@@ -432,7 +496,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Fastest rail-only option with moderate walking',
         BM: 'Pilihan rel sahaja terpantas dengan berjalan kaki sederhana',
       },
-      color: '#81c995',
+      color: '#C59B27',
       durationMinutes: 28,
       fare: 'RM3.20',
       walkMeters: 210,
@@ -451,7 +515,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Direct bus lane service with one short stopover',
         BM: 'Perkhidmatan lorong bas terus dengan satu hentian singkat',
       },
-      color: '#fbbc04',
+      color: '#0055A5',
       durationMinutes: 38,
       fare: 'RM1.80',
       walkMeters: 180,
@@ -468,7 +532,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Balanced route combining feeder bus and rail interchange',
         BM: 'Laluan seimbang menggabungkan bas pengantara dan pertukaran rel',
       },
-      color: '#f9ab00',
+      color: '#047940',
       durationMinutes: 32,
       fare: 'RM2.20',
       walkMeters: 150,
@@ -485,7 +549,7 @@ const ROUTE_BLUEPRINTS: Record<string, RouteBlueprint[]> = {
         EN: 'Fastest surface route with limited stops',
         BM: 'Laluan permukaan terpantas dengan hentian terhad',
       },
-      color: '#fdd663',
+      color: '#115740',
       durationMinutes: 29,
       fare: 'RM2.50',
       walkMeters: 240,
@@ -563,7 +627,11 @@ export class NavigationService implements OnDestroy {
   private dynamicPoiLocations: TransitLocationSuggestion[] = [];
 
   constructor() {
-    void this.gtfsRaptor.loadBundle();
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        void this.gtfsRaptor.loadBundle();
+      }, 1200);
+    }
     if (this.tourismData?.destinations$) {
       this.subscriptions.add(
         this.tourismData.destinations$.subscribe((destinations) => {
@@ -618,6 +686,132 @@ export class NavigationService implements OnDestroy {
         advisory: status.advisory[language],
       };
     });
+  }
+
+  private readonly resolvedLocations = new Map<string, TransitLocationSuggestion>();
+  private readonly geocodeCache = new Map<string, TransitLocationSuggestion[]>();
+
+  registerLocation(location: TransitLocationSuggestion): void {
+    const key = location.name.trim().toLowerCase();
+    if (key) {
+      this.resolvedLocations.set(key, location);
+    }
+  }
+
+  async searchMalaysiaPlacesRemote(query: string, signal?: AbortSignal): Promise<TransitLocationSuggestion[]> {
+    const clean = query.trim();
+    if (clean.length < 3 || typeof fetch !== 'function') {
+      return [];
+    }
+    const cacheKey = clean.toLowerCase();
+    const cached = this.geocodeCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=my&limit=6&addressdetails=1&accept-language=en&q=${encodeURIComponent(clean)}`;
+      const res = await fetch(url, {
+        signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return [];
+      const rows = (await res.json()) as Array<{
+        name?: string;
+        display_name?: string;
+        lat?: string;
+        lon?: string;
+        type?: string;
+        address?: Record<string, string>;
+      }>;
+      const mapped: TransitLocationSuggestion[] = [];
+      const seen = new Set<string>();
+      for (const row of rows) {
+        const lat = Number(row.lat);
+        const lng = Number(row.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const parts = (row.display_name || '').split(',').map((p) => p.trim()).filter(Boolean);
+        const name = (row.name || parts[0] || '').trim();
+        if (!name) continue;
+        const addr = row.address || {};
+        const area = addr['suburb'] || addr['town'] || addr['city'] || addr['city_district'] || parts[1] || '';
+        const state = addr['state'] || addr['city'] || 'Malaysia';
+        const dedupKey = `${name.toLowerCase()}:${lat.toFixed(3)}:${lng.toFixed(3)}`;
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+        const suggestion: TransitLocationSuggestion = {
+          name,
+          subtitle: area && area.toLowerCase() !== name.toLowerCase() ? `${area} · Malaysia` : 'Malaysia Place',
+          state,
+          lat,
+          lng,
+        };
+        this.registerLocation(suggestion);
+        mapped.push(suggestion);
+      }
+      this.geocodeCache.set(cacheKey, mapped);
+      return mapped;
+    } catch {
+      return [];
+    }
+  }
+
+  async reverseGeocodeMalaysia(lat: number, lng: number): Promise<TransitLocationSuggestion> {
+    const nearestStop = this.gtfsRaptor.findNearestStop(lat, lng, 2500);
+    try {
+      if (typeof fetch === 'function') {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4500);
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&zoom=16&addressdetails=1&accept-language=en`;
+        const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = (await res.json()) as {
+            name?: string;
+            display_name?: string;
+            address?: Record<string, string>;
+          };
+          const addr = data.address || {};
+          const primary = (
+            data.name
+            || addr['amenity']
+            || addr['building']
+            || addr['neighbourhood']
+            || addr['suburb']
+            || addr['road']
+            || addr['town']
+            || addr['city']
+            || ''
+          ).trim();
+          const area = (addr['suburb'] || addr['town'] || addr['city'] || '').trim();
+          const state = (addr['state'] || addr['city'] || 'Malaysia').trim();
+          const label = primary && area && primary.toLowerCase() !== area.toLowerCase()
+            ? `${primary}, ${area}`
+            : (primary || area || nearestStop?.name || 'Current Location');
+          const resolved: TransitLocationSuggestion = {
+            name: label,
+            subtitle: nearestStop ? `Your GPS · Near ${nearestStop.name}` : 'Current GPS Location',
+            state,
+            lat,
+            lng,
+          };
+          this.registerLocation(resolved);
+          return resolved;
+        }
+      }
+    } catch {
+      // Fall back to nearest GTFS stop or raw coordinates below
+    }
+
+    const fallbackLabel = nearestStop ? `Near ${nearestStop.name}` : `Current Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    const fallback: TransitLocationSuggestion = {
+      name: fallbackLabel,
+      subtitle: 'Current GPS Location',
+      state: 'Malaysia',
+      lat,
+      lng,
+    };
+    this.registerLocation(fallback);
+    return fallback;
   }
 
   getLocationSuggestions(query: string): TransitLocationSuggestion[] {
@@ -677,17 +871,43 @@ export class NavigationService implements OnDestroy {
 
     const fromLoc = this.findExactLocation(from);
     const toLoc = this.findExactLocation(to);
-    const isKlangValleyTrip =
-      Boolean(fromLoc && toLoc)
-      && this.isInKlangValley(fromLoc!.lat, fromLoc!.lng)
-      && this.isInKlangValley(toLoc!.lat, toLoc!.lng)
-      && request.mode !== 'Walk';
-
-    if (isKlangValleyTrip && fromLoc && toLoc) {
-      return fromPromise(this.buildGtfsRaptorPlan(request, fromLoc, toLoc, language));
+    if (fromLoc && toLoc) {
+      const isKlangValleyTrip =
+        this.isInKlangValley(fromLoc.lat, fromLoc.lng)
+        && this.isInKlangValley(toLoc.lat, toLoc.lng)
+        && request.mode !== 'Walk';
+      if (isKlangValleyTrip) {
+        return fromPromise(this.buildGtfsRaptorPlan(request, fromLoc, toLoc, language));
+      }
+      return of(this.buildFallbackBlueprintPlan(request, language, fromLoc, toLoc));
     }
 
-    return of(this.buildFallbackBlueprintPlan(request, language));
+    // Resolve any arbitrary typed Malaysian place (e.g. hospital, campus, mall) before routing
+    return fromPromise(this.resolveAndBuildPlan(request, fromLoc, toLoc, language));
+  }
+
+  private async resolveAndBuildPlan(
+    request: NavigationRequest,
+    initialFrom: TransitLocationSuggestion | null,
+    initialTo: TransitLocationSuggestion | null,
+    language: AppLanguage,
+  ): Promise<RouteOption[]> {
+    const [resolvedFrom, resolvedTo] = await Promise.all([
+      initialFrom ? Promise.resolve(initialFrom) : this.searchMalaysiaPlacesRemote(request.from.trim()).then((hits) => hits[0] ?? null),
+      initialTo ? Promise.resolve(initialTo) : this.searchMalaysiaPlacesRemote(request.to.trim()).then((hits) => hits[0] ?? null),
+    ]);
+
+    if (
+      resolvedFrom
+      && resolvedTo
+      && this.isInKlangValley(resolvedFrom.lat, resolvedFrom.lng)
+      && this.isInKlangValley(resolvedTo.lat, resolvedTo.lng)
+      && request.mode !== 'Walk'
+    ) {
+      return this.buildGtfsRaptorPlan(request, resolvedFrom, resolvedTo, language);
+    }
+
+    return this.buildFallbackBlueprintPlan(request, language, resolvedFrom ?? undefined, resolvedTo ?? undefined);
   }
 
   private async buildGtfsRaptorPlan(
@@ -712,7 +932,7 @@ export class NavigationService implements OnDestroy {
     });
 
     if (itineraries.length === 0) {
-      return this.buildFallbackBlueprintPlan(request, language);
+      return this.buildFallbackBlueprintPlan(request, language, fromLoc, toLoc);
     }
 
     return itineraries
@@ -720,33 +940,52 @@ export class NavigationService implements OnDestroy {
       .sort((left, right) => this.compareRoutes(left, right, request.sort));
   }
 
-  private buildFallbackBlueprintPlan(request: NavigationRequest, language: AppLanguage): RouteOption[] {
+  private buildFallbackBlueprintPlan(
+    request: NavigationRequest,
+    language: AppLanguage,
+    resolvedFrom?: TransitLocationSuggestion,
+    resolvedTo?: TransitLocationSuggestion,
+  ): RouteOption[] {
     const fromText = request.from.trim();
     const toText = request.to.trim();
-    const fromCoords = this.findLocationCoords(fromText);
-    const toCoords = this.findLocationCoords(toText);
+    const fromCoords = resolvedFrom ?? this.findLocationCoords(fromText);
+    const toCoords = resolvedTo ?? this.findLocationCoords(toText);
     const fallbackWaypoints: [number, number][] = [
       [fromCoords.lat, fromCoords.lng],
       [toCoords.lat, toCoords.lng],
     ];
+    const distanceKm = this.haversineKm(fromCoords.lat, fromCoords.lng, toCoords.lat, toCoords.lng);
+    const region = this.detectTransitRegion(fromCoords, toCoords, distanceKm);
 
-    // If a specific mode was explicitly requested (e.g. unit tests), honour it;
-    // otherwise provide ALL suitable multi-modal route plans across MRT, LRT, KTM, Bus, and Walk+Shuttle!
-    const blueprints: RouteBlueprint[] = request.mode && ROUTE_BLUEPRINTS[request.mode]
-      ? ROUTE_BLUEPRINTS[request.mode]
-      : [
-          ROUTE_BLUEPRINTS['MRT'][0],
-          ROUTE_BLUEPRINTS['LRT'][0],
-          ROUTE_BLUEPRINTS['KTM'][0],
-          ROUTE_BLUEPRINTS['Bus'][1],
-          ROUTE_BLUEPRINTS['MRT'][2],
-        ];
+    let blueprints: RouteBlueprint[];
+    if (request.mode === 'Walk') {
+      blueprints = ROUTE_BLUEPRINTS['Walk'];
+    } else if (region === 'klang-valley') {
+      // If a specific mode was explicitly requested (e.g. unit tests), honour it;
+      // otherwise provide multi-modal Klang Valley plans across MRT, LRT, KTM, and Rapid KL Bus.
+      blueprints = request.mode && ROUTE_BLUEPRINTS[request.mode]
+        ? ROUTE_BLUEPRINTS[request.mode]
+        : [
+            ROUTE_BLUEPRINTS['MRT'][0],
+            ROUTE_BLUEPRINTS['LRT'][0],
+            ROUTE_BLUEPRINTS['KTM'][0],
+            ROUTE_BLUEPRINTS['Bus'][1],
+            ROUTE_BLUEPRINTS['MRT'][2],
+          ];
+    } else {
+      blueprints = this.buildRegionalBlueprints(region, fromText, toText, distanceKm);
+    }
 
     return blueprints
       .map((blueprint) => {
         const base = this.createRouteOption(blueprint, request.travelTime, language, fromText, toText);
         const midLat = (fromCoords.lat + toCoords.lat) / 2;
         const midLng = (fromCoords.lng + toCoords.lng) / 2;
+        const modeUpper = blueprint.mode.toUpperCase();
+        const isFerry = modeUpper.includes('FERRY');
+        const isBus = modeUpper.includes('BUS') || modeUpper.includes('RAPID PENANG') || modeUpper.includes('BAS.MY') || modeUpper.includes('SHUTTLE') || modeUpper.includes('COACH') || modeUpper.includes('CAT');
+        const legIcon: RouteLegDetail['icon'] = isFerry ? 'boat-outline' : isBus ? 'bus-outline' : 'train-outline';
+        const boardingStopLabel = this.formatBoardingStopName(fromText || 'Origin', blueprint.mode, language);
         const fallbackLegs: RouteLegDetail[] = [
           {
             type: 'walk',
@@ -754,20 +993,20 @@ export class NavigationService implements OnDestroy {
             badgeLabel: language === 'BM' ? 'Jalan kaki' : 'Walk',
             badgeColor: '#2563eb',
             fromName: fromText || 'Origin',
-            toName: `${blueprint.mode} Station`,
+            toName: boardingStopLabel,
             departTime: base.depart,
             arriveTime: base.depart,
-            durationText: language === 'BM' ? 'Kira-kira 4 minit' : 'About 4 min',
+            durationText: language === 'BM' ? 'Kira-kira 3 minit' : 'About 3 min',
             distanceText: base.walk,
             coords: [[fromCoords.lat, fromCoords.lng], [midLat, midLng]],
           },
           {
             type: 'transit',
-            icon: blueprint.mode.includes('Bus') ? 'bus-outline' : 'train-outline',
+            icon: legIcon,
             badgeLabel: blueprint.mode,
             badgeColor: blueprint.color,
             headsign: blueprint.detail[language],
-            fromName: `${fromText || 'Origin'} Station`,
+            fromName: boardingStopLabel,
             toName: toText || 'Destination',
             departTime: base.depart,
             arriveTime: base.arrive,
@@ -785,6 +1024,355 @@ export class NavigationService implements OnDestroy {
         };
       })
       .sort((left, right) => this.compareRoutes(left, right, request.sort));
+  }
+
+  private detectTransitRegion(
+    from: TransitLocationSuggestion,
+    to: TransitLocationSuggestion,
+    distanceKm: number,
+  ): 'klang-valley' | 'penang-island' | 'penang-mainland' | 'penang-cross' | 'intercity' | 'regional' {
+    if (this.isInKlangValley(from.lat, from.lng) && this.isInKlangValley(to.lat, to.lng)) {
+      return 'klang-valley';
+    }
+    const fromPenangIsland = this.isInPenangIsland(from.lat, from.lng);
+    const toPenangIsland = this.isInPenangIsland(to.lat, to.lng);
+    const fromPenangMainland = this.isInPenangMainland(from.lat, from.lng);
+    const toPenangMainland = this.isInPenangMainland(to.lat, to.lng);
+
+    if (fromPenangIsland && toPenangIsland) return 'penang-island';
+    if ((fromPenangIsland && toPenangMainland) || (fromPenangMainland && toPenangIsland)) return 'penang-cross';
+    if (fromPenangMainland && toPenangMainland) return 'penang-mainland';
+    if (distanceKm > 45) return 'intercity';
+    return 'regional';
+  }
+
+  private buildRegionalBlueprints(
+    region: 'penang-island' | 'penang-mainland' | 'penang-cross' | 'intercity' | 'regional',
+    fromText: string,
+    toText: string,
+    distanceKm: number,
+  ): RouteBlueprint[] {
+    const km = Math.max(1.5, distanceKm);
+    const combined = `${fromText} ${toText}`.toLowerCase();
+
+    if (region === 'penang-island') {
+      const busMins = Math.max(14, Math.min(75, Math.round(km * 3.8 + 8)));
+      const includesPenangHill = combined.includes('penang hill') || combined.includes('bukit bendera');
+      const routes: RouteBlueprint[] = [];
+
+      if (includesPenangHill) {
+        routes.push({
+          mode: 'Rapid Penang + Funicular',
+          detail: {
+            EN: 'Rapid Penang Bus 204 to Lower Station + Penang Hill Funicular Railway',
+            BM: 'Bas Rapid Penang 204 ke Stesen Bawah + Kereta Api Funikular Bukit Bendera',
+          },
+          color: '#15803d',
+          durationMinutes: busMins + 10,
+          fare: 'RM14.00',
+          walkMeters: 160,
+          transfers: 1,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'Low-floor Rapid Penang 204 bus and wheelchair-accessible Penang Hill Funicular coaches.',
+            BM: 'Bas lantai rendah Rapid Penang 204 dan koc Funikular Bukit Bendera mesra kerusi roda.',
+          },
+        });
+      }
+
+      routes.push(
+        {
+          mode: 'Rapid Penang Bus',
+          detail: {
+            EN: includesPenangHill
+              ? 'Rapid Penang Bus 204 direct to Penang Hill Lower Station (Air Itam)'
+              : 'Direct Rapid Penang low-floor bus along George Town corridor',
+            BM: includesPenangHill
+              ? 'Bas Rapid Penang 204 terus ke Stesen Bawah Bukit Bendera (Air Itam)'
+              : 'Bas lantai rendah Rapid Penang terus sepanjang koridor George Town',
+          },
+          color: '#0055A5',
+          durationMinutes: busMins,
+          fare: km > 8 ? 'RM2.70' : 'RM2.00',
+          walkMeters: 180,
+          transfers: 0,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'Rapid Penang low-floor buses offer step-free boarding and priority seating.',
+            BM: 'Bas lantai rendah Rapid Penang menyediakan akses tanpa tangga dan tempat duduk keutamaan.',
+          },
+        },
+        {
+          mode: 'Rapid Penang CAT',
+          detail: {
+            EN: 'George Town CAT shuttle + connecting Rapid Penang trunk bus',
+            BM: 'Shuttle CAT George Town + bas utama Rapid Penang bersambung',
+          },
+          color: '#0284c7',
+          durationMinutes: busMins + 7,
+          fare: 'RM1.40',
+          walkMeters: 120,
+          transfers: 1,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'Shortest walk to shaded KOMTAR / George Town bus bays.',
+            BM: 'Jarak berjalan paling singkat ke teluk bas berbumbung KOMTAR / George Town.',
+          },
+        },
+        {
+          mode: 'Rapid Penang Express',
+          detail: {
+            EN: 'Limited-stop Rapid Penang service via main arterial road',
+            BM: 'Perkhidmatan hentian terhad Rapid Penang melalui jalan utama',
+          },
+          color: '#0369a1',
+          durationMinutes: Math.max(12, busMins - 4),
+          fare: 'RM2.70',
+          walkMeters: 260,
+          transfers: 0,
+          isAccessible: false,
+          accessibilityNote: {
+            EN: 'Some express bus stops along hillside roads have narrow curbs.',
+            BM: 'Sesetengah hentian bas ekspres di jalan lereng bukit mempunyai bahu jalan sempit.',
+          },
+        },
+      );
+      return routes;
+    }
+
+    if (region === 'penang-cross') {
+      const ferryMins = Math.max(25, Math.round(km * 2.5 + 15));
+      return [
+        {
+          mode: 'Rapid Ferry + Bus',
+          detail: {
+            EN: 'Rapid Ferry across Penang Channel + Rapid Penang connecting bus',
+            BM: 'Feri Rapid merentasi Selat Pulau Pinang + bas sambungan Rapid Penang',
+          },
+          color: '#0284c7',
+          durationMinutes: ferryMins,
+          fare: 'RM4.00',
+          walkMeters: 220,
+          transfers: 1,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'New Rapid Ferry vessels and Penang Sentral terminal feature step-free ramps.',
+            BM: 'Feri Rapid baharu dan terminal Penang Sentral dilengkapi rampa tanpa tangga.',
+          },
+        },
+        {
+          mode: 'Rapid Penang Bus',
+          detail: {
+            EN: 'Direct Penang Bridge bus via Penang Sentral',
+            BM: 'Bas terus Jambatan Pulau Pinang melalui Penang Sentral',
+          },
+          color: '#0055A5',
+          durationMinutes: ferryMins + 12,
+          fare: 'RM2.70',
+          walkMeters: 160,
+          transfers: 0,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'Single-seat bridge crossing with low-floor bus boarding at Penang Sentral.',
+            BM: 'Perjalanan terus merentasi jambatan dengan bas lantai rendah di Penang Sentral.',
+          },
+        },
+        {
+          mode: 'Ferry + KTM Utara',
+          detail: {
+            EN: 'Rapid Ferry to Penang Sentral + KTM Komuter Utara rail link',
+            BM: 'Feri Rapid ke Penang Sentral + sambungan rel KTM Komuter Utara',
+          },
+          color: '#0054A6',
+          durationMinutes: ferryMins + 8,
+          fare: 'RM4.60',
+          walkMeters: 280,
+          transfers: 1,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'Covered pedestrian link connects Penang Sentral jetty to Butterworth KTM.',
+            BM: 'Laluan pejalan kaki berbumbung menghubungkan jeti Penang Sentral ke KTM Butterworth.',
+          },
+        },
+      ];
+    }
+
+    if (region === 'penang-mainland') {
+      const mins = Math.max(15, Math.min(70, Math.round(km * 3.0 + 8)));
+      return [
+        {
+          mode: 'Rapid Penang Bus',
+          detail: {
+            EN: 'Direct Rapid Penang Seberang Perai bus service',
+            BM: 'Perkhidmatan bas terus Rapid Penang Seberang Perai',
+          },
+          color: '#0055A5',
+          durationMinutes: mins,
+          fare: 'RM2.00',
+          walkMeters: 170,
+          transfers: 0,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'Low-floor Rapid Penang bus with step-free boarding at Penang Sentral.',
+            BM: 'Bas lantai rendah Rapid Penang dengan akses tanpa tangga di Penang Sentral.',
+          },
+        },
+        {
+          mode: 'KTM Komuter Utara',
+          detail: {
+            EN: 'Northern Sector commuter rail via Butterworth / Bukit Mertajam',
+            BM: 'Rel komuter Sektor Utara melalui Butterworth / Bukit Mertajam',
+          },
+          color: '#0054A6',
+          durationMinutes: Math.max(12, mins - 5),
+          fare: 'RM2.40',
+          walkMeters: 260,
+          transfers: 1,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'Platform lifts available at Butterworth and Bukit Mertajam stations.',
+            BM: 'Lif platform tersedia di stesen Butterworth dan Bukit Mertajam.',
+          },
+        },
+      ];
+    }
+
+    if (region === 'intercity') {
+      const etsMins = Math.max(55, Math.round((km / 95) * 60 + 20));
+      const coachMins = Math.max(65, Math.round((km / 78) * 60 + 25));
+      return [
+        {
+          mode: 'KTM ETS',
+          detail: {
+            EN: 'Intercity Electric Train Service (ETS) with local feeder transfer',
+            BM: 'Perkhidmatan Tren Elektrik (ETS) antara bandar dengan bas pengantara',
+          },
+          color: '#C59B27',
+          durationMinutes: etsMins,
+          fare: `RM${Math.min(85, Math.max(18, Math.round(km * 0.22))).toFixed(2)}`,
+          walkMeters: 240,
+          transfers: 1,
+          isAccessible: true,
+          accessibilityNote: {
+            EN: 'ETS coaches include dedicated wheelchair spaces and accessible restrooms.',
+            BM: 'Koc ETS menyediakan ruang khas kerusi roda dan tandas mesra OKU.',
+          },
+        },
+        {
+          mode: 'Express Coach',
+          detail: {
+            EN: 'Direct intercity express bus from regional terminal',
+            BM: 'Bas ekspres terus antara bandar dari terminal serantau',
+          },
+          color: '#115740',
+          durationMinutes: coachMins,
+          fare: `RM${Math.min(60, Math.max(14, Math.round(km * 0.14))).toFixed(2)}`,
+          walkMeters: 190,
+          transfers: 0,
+          isAccessible: false,
+          accessibilityNote: {
+            EN: 'Standard intercity coaches use high-floor steps; request terminal assistance.',
+            BM: 'Bas ekspres biasa mempunyai tangga tinggi; mohon bantuan di terminal.',
+          },
+        },
+      ];
+    }
+
+    // Intra-city regional towns/states (Melaka, JB, Ipoh, Kuantan, Kuching, Kota Kinabalu, etc.)
+    const localMins = Math.max(14, Math.min(65, Math.round(km * 3.5 + 8)));
+    return [
+      {
+        mode: 'BAS.MY Bus',
+        detail: {
+          EN: 'Official BAS.MY low-floor regional stage bus service',
+          BM: 'Perkhidmatan bas henti-henti lantai rendah rasmi BAS.MY',
+        },
+        color: '#0055A5',
+        durationMinutes: localMins,
+        fare: 'RM2.00',
+        walkMeters: 180,
+        transfers: 0,
+        isAccessible: true,
+        accessibilityNote: {
+          EN: 'BAS.MY stage buses feature wheelchair ramps and priority seating.',
+          BM: 'Bas henti-henti BAS.MY dilengkapi rampa kerusi roda dan tempat duduk keutamaan.',
+        },
+      },
+      {
+        mode: 'City Shuttle',
+        detail: {
+          EN: 'Local heritage & district shuttle with shorter walking access',
+          BM: 'Shuttle warisan & daerah tempatan dengan jarak berjalan lebih singkat',
+        },
+        color: '#0284c7',
+        durationMinutes: localMins + 6,
+        fare: 'RM1.50',
+        walkMeters: 110,
+        transfers: 1,
+        isAccessible: true,
+        accessibilityNote: {
+          EN: 'Stops directly near major tourist landmarks and sheltered walkways.',
+          BM: 'Berhenti terus berhampiran mercu tanda pelancongan utama dan laluan berbumbung.',
+        },
+      },
+      {
+        mode: 'Local Bus + Walk',
+        detail: {
+          EN: 'Direct arterial bus corridor with short final pedestrian stretch',
+          BM: 'Koridor bas utama terus dengan perjalanan berjalan kaki singkat di akhir',
+        },
+        color: '#15803d',
+        durationMinutes: Math.max(12, localMins - 2),
+        fare: 'RM2.20',
+        walkMeters: 250,
+        transfers: 0,
+        isAccessible: false,
+        accessibilityNote: {
+          EN: 'Final street stretch may have uneven heritage sidewalks.',
+          BM: 'Laluan jalan akhir mungkin mempunyai kaki lima warisan yang tidak rata.',
+        },
+      },
+    ];
+  }
+
+  private formatBoardingStopName(origin: string, mode: string, language: AppLanguage): string {
+    const clean = origin.trim() || 'Origin';
+    if (/\b(station|stesen|terminal|sentral|jetty|jeti|stop|hentian|hub)\b/i.test(clean)) {
+      return clean;
+    }
+    const upper = mode.toUpperCase();
+    if (upper.includes('FERRY')) {
+      return language === 'BM' ? `Jeti ${clean}` : `${clean} Jetty`;
+    }
+    if (
+      upper.includes('BUS')
+      || upper.includes('RAPID PENANG')
+      || upper.includes('BAS.MY')
+      || upper.includes('SHUTTLE')
+      || upper.includes('COACH')
+      || upper.includes('CAT')
+    ) {
+      return language === 'BM' ? `Hentian Bas ${clean}` : `${clean} Bus Stop`;
+    }
+    return language === 'BM' ? `Stesen ${clean}` : `${clean} Station`;
+  }
+
+  private isInPenangIsland(lat: number, lon: number): boolean {
+    return lat >= 5.24 && lat <= 5.50 && lon >= 100.17 && lon <= 100.365;
+  }
+
+  private isInPenangMainland(lat: number, lon: number): boolean {
+    return lat >= 5.10 && lat <= 5.60 && lon > 100.365 && lon <= 100.58;
+  }
+
+  private haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const r = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2
+      + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+    return 2 * r * Math.asin(Math.sqrt(a));
   }
 
   private mapRaptorItineraryToRouteOption(
@@ -926,6 +1514,9 @@ export class NavigationService implements OnDestroy {
   private findExactLocation(query: string): TransitLocationSuggestion | null {
     const q = query.trim().toLowerCase();
     if (!q) return null;
+    const cachedExact = this.resolvedLocations.get(q);
+    if (cachedExact) return cachedExact;
+
     const curated = MALAYSIA_TRANSIT_LOCATIONS.find(
       (loc) => loc.name.toLowerCase() === q || loc.name.toLowerCase().includes(q) || q.includes(loc.name.toLowerCase()),
     );

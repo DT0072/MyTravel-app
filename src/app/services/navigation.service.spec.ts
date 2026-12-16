@@ -98,4 +98,25 @@ describe('NavigationService', () => {
     expect(routes[0].duration).toBe('15 min');
     expect(routes[0].arrive).toBe('06:25 PM');
   });
+
+  it('uses Rapid Penang and Funicular routes (never KL LRT/MRT/KTM) for Penang Island trips', async () => {
+    const routes = await firstValueFrom(service.buildPlan({
+      from: 'KOMTAR',
+      to: 'Penang Hill',
+      mode: '',
+      sort: 'Accessible',
+      travelDate: '2026-12-16',
+      travelTime: '16:08',
+    }));
+
+    expect(routes.length).toBeGreaterThan(0);
+    const modes = routes.map((r) => r.mode);
+    expect(modes.some((m) => m.includes('Rapid Penang'))).toBeTrue();
+    expect(modes.some((m) => m.includes('Funicular'))).toBeTrue();
+    for (const route of routes) {
+      expect(route.mode).not.toMatch(/\b(LRT|MRT|KTM)\b/i);
+      expect(route.detail).not.toContain('Kelana Jaya');
+      expect(route.detail).not.toContain('Kajang Line');
+    }
+  });
 });

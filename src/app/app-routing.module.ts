@@ -1,6 +1,21 @@
-import { NgModule } from '@angular/core';
-import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
+import { Injectable, NgModule } from '@angular/core';
+import { PreloadingStrategy, Route, RouterModule, Routes } from '@angular/router';
+import { Observable, of, timer } from 'rxjs';
+import { mergeMap } from 'rxjs/operators';
 import { adminAuthGuard } from './guards/admin-auth.guard';
+
+@Injectable({ providedIn: 'root' })
+export class IdlePreloadingStrategy implements PreloadingStrategy {
+  private preloadIndex = 0;
+
+  preload(route: Route, load: () => Observable<unknown>): Observable<unknown> {
+    if (route.data?.['preload'] === false) {
+      return of(null);
+    }
+    const delayMs = 1800 + (this.preloadIndex++ * 650);
+    return timer(delayMs).pipe(mergeMap(() => load()));
+  }
+}
 
 const routes: Routes = [
   {
@@ -9,11 +24,13 @@ const routes: Routes = [
   },
   {
     path: 'login',
+    data: { preload: false },
     loadChildren: () => import('./login/login.module').then(m => m.LoginPageModule)
   },
   {
     path: 'admin',
     canActivate: [adminAuthGuard],
+    data: { preload: false },
     loadChildren: () => import('./admin/admin.module').then(m => m.AdminPageModule)
   },
   {
@@ -23,7 +40,7 @@ const routes: Routes = [
 ];
 @NgModule({
   imports: [
-    RouterModule.forRoot(routes, { preloadingStrategy: PreloadAllModules })
+    RouterModule.forRoot(routes, { preloadingStrategy: IdlePreloadingStrategy })
   ],
   exports: [RouterModule]
 })

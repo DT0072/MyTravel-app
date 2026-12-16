@@ -952,21 +952,23 @@ export class TourismDataService implements OnDestroy {
   readonly travelNotices$ = this.travelNoticesSubject.asObservable();
 
   private readonly offlineCatalogKey = 'mytravel.offline-catalog.v1';
+  private bootSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private destMergeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.hydrateOfflineCatalog();
     this.ngZone.runOutsideAngular(() => {
-      void this.hydrateBundledFirestoreSnapshot().then(() => {
-        this.startRealtimeSync();
-      });
+      // Defer heavy seed hydration & 9 live Firestore listeners until after first paint
+      this.bootSyncTimer = setTimeout(() => {
+        this.bootSyncTimer = null;
+        void this.hydrateBundledFirestoreSnapshot().then(() => {
+          this.startRealtimeSync();
+        });
+      }, 550);
       try {
         const authUnsub = onAuthStateChanged(this.fb.auth, (user) => {
-          if (user) {
-            if (!this.realtimeStarted) {
-              this.startRealtimeSync();
-            } else {
-              void this.syncFromFirestore();
-            }
+          if (user && !this.realtimeStarted) {
+            this.startRealtimeSync();
           }
         });
         this.liveUnsubscribers.push(authUnsub);
@@ -977,6 +979,14 @@ export class TourismDataService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.bootSyncTimer) {
+      clearTimeout(this.bootSyncTimer);
+      this.bootSyncTimer = null;
+    }
+    if (this.destMergeTimer) {
+      clearTimeout(this.destMergeTimer);
+      this.destMergeTimer = null;
+    }
     for (const unsub of this.liveUnsubscribers) {
       try {
         unsub();
@@ -1461,19 +1471,25 @@ export class TourismDataService implements OnDestroy {
   }
 
   private emitMergedDestinationBuckets(): void {
-    const combined: TourismDestination[] = [];
-    for (const colName of ['attdatas', 'malaysia_pois', 'tourism_destinations']) {
-      const bucket = this.destinationBuckets.get(colName);
-      if (bucket && bucket.length > 0) {
-        combined.push(...bucket);
+    if (this.destMergeTimer) {
+      clearTimeout(this.destMergeTimer);
+    }
+    this.destMergeTimer = setTimeout(() => {
+      this.destMergeTimer = null;
+      const combined: TourismDestination[] = [];
+      for (const colName of ['attdatas', 'malaysia_pois', 'tourism_destinations']) {
+        const bucket = this.destinationBuckets.get(colName);
+        if (bucket && bucket.length > 0) {
+          combined.push(...bucket);
+        }
       }
-    }
-    if (combined.length > 0) {
-      this.ngZone.run(() => {
-        this.destinationsSubject.next(this.mergeDestinations(combined));
-      });
-      this.persistOfflineCatalog();
-    }
+      if (combined.length > 0) {
+        this.ngZone.run(() => {
+          this.destinationsSubject.next(this.mergeDestinations(combined));
+        });
+        this.persistOfflineCatalog();
+      }
+    }, 160);
   }
 
   private emitMergedEventBuckets(): void {
@@ -1599,102 +1615,80 @@ export class TourismDataService implements OnDestroy {
     if (this.syncInFlight) return;
     this.syncInFlight = true;
     try {
-      // 1. Live Firestore Attractions ('attdatas', 'malaysia_pois', 'tourism_destinations')
-      for (const colName of ['attdatas', 'malaysia_pois', 'tourism_destinations']) {
-        try {
-          const snap = await getDocs(collection(this.fb.db, colName));
-          const mapped: TourismDestination[] = [];
-          snap.forEach((docSnap) => {
-            const item = this.mapFirestoreAttraction(docSnap.id, docSnap.data() as Record<string, unknown>);
-            if (item) mapped.push(item);
-          });
+      const fetchCollection = async (colName: string) => {
+        const snap = await getDocs(collection(this.fb.db, colName));
+        const rows: Array<{ id: string; data: Record<string, unknown> }> = [];
+        snap.forEach((docSnap) => rows.push({ id: docSnap.id, data: docSnap.data() as Record<string, unknown> }));
+        return { colName, rows };
+      };
+
+      const attractionCols = ['attdatas', 'malaysia_pois', 'tourism_destinations'];
+      const eventCols = ['eventdatas', 'events', 'tourism_events'];
+      const allCols = [...attractionCols, ...eventCols, 'community_posts', 'travel_notices', 'tourism_news'];
+      const settled = await Promise.allSettled(allCols.map((col) => fetchCollection(col)));
+
+      let hasAttractions = false;
+      let hasEvents = false;
+      for (const result of settled) {
+        if (result.status !== 'fulfilled') continue;
+        const { colName, rows } = result.value;
+
+        if (attractionCols.includes(colName)) {
+          const mapped = rows
+            .map((r) => this.mapFirestoreAttraction(r.id, r.data))
+            .filter((item): item is TourismDestination => item !== null);
           if (mapped.length > 0) {
             this.destinationBuckets.set(colName, mapped);
+            hasAttractions = true;
           }
-        } catch {
-          // Collection unavailable or restricted
-        }
-      }
-      this.emitMergedDestinationBuckets();
-
-      // 2. Live Firestore Events ('eventdatas', 'events', 'tourism_events')
-      for (const colName of ['eventdatas', 'events', 'tourism_events']) {
-        try {
-          const snap = await getDocs(collection(this.fb.db, colName));
-          const mapped: TourismEvent[] = [];
-          snap.forEach((docSnap) => {
-            const item = this.mapFirestoreEvent(docSnap.id, docSnap.data() as Record<string, unknown>);
-            if (item) mapped.push(item);
-          });
+        } else if (eventCols.includes(colName)) {
+          const mapped = rows
+            .map((r) => this.mapFirestoreEvent(r.id, r.data))
+            .filter((item): item is TourismEvent => item !== null);
           if (mapped.length > 0) {
             this.eventBuckets.set(colName, mapped);
+            hasEvents = true;
           }
-        } catch {
-          // Collection unavailable or restricted
+        } else if (colName === 'community_posts') {
+          const remotePosts = rows
+            .map((r) => this.mapFirestoreCommunityPost(r.id, r.data))
+            .filter((item): item is RemoteCommunityPost => item !== null);
+          if (remotePosts.length > 0) {
+            this.ngZone.run(() => {
+              const mergedPosts = [
+                ...remotePosts,
+                ...SEEDED_REMOTE_COMMUNITY_POSTS.filter(
+                  (seed) => !remotePosts.some((r) => r.place.EN.toLowerCase() === seed.place.EN.toLowerCase()),
+                ),
+              ];
+              this.communityPostsSubject.next(mergedPosts);
+            });
+          }
+        } else if (colName === 'travel_notices') {
+          const remoteNotices = rows
+            .map((r) => this.mapFirestoreNotice(r.id, r.data))
+            .filter((item): item is RemoteTravelNotice => item !== null);
+          if (remoteNotices.length > 0) {
+            this.ngZone.run(() => this.travelNoticesSubject.next(remoteNotices));
+          }
+        } else if (colName === 'tourism_news') {
+          const remoteNews = rows
+            .map((r) => this.mapFirestoreNewsItem(r.id, r.data))
+            .filter((item): item is TourismNewsItem => item !== null);
+          if (remoteNews.length > 0) {
+            this.ngZone.run(() => {
+              const mergedNews = [
+                ...remoteNews,
+                ...SEEDED_TOURISM_NEWS.filter((n) => !remoteNews.some((r) => r.id === n.id)),
+              ].sort((a, b) => b.date.localeCompare(a.date));
+              this.newsSubject.next(mergedNews);
+            });
+          }
         }
-      }
-      this.emitMergedEventBuckets();
-
-      // 3. Community Posts ('community_posts')
-      try {
-        const postSnap = await getDocs(collection(this.fb.db, 'community_posts'));
-        const remotePosts: RemoteCommunityPost[] = [];
-        postSnap.forEach((docSnap) => {
-          const item = this.mapFirestoreCommunityPost(docSnap.id, docSnap.data() as Record<string, unknown>);
-          if (item) remotePosts.push(item);
-        });
-        if (remotePosts.length > 0) {
-          this.ngZone.run(() => {
-            const mergedPosts = [
-              ...remotePosts,
-              ...SEEDED_REMOTE_COMMUNITY_POSTS.filter(
-                (seed) => !remotePosts.some((r) => r.place.EN.toLowerCase() === seed.place.EN.toLowerCase()),
-              ),
-            ];
-            this.communityPostsSubject.next(mergedPosts);
-          });
-        }
-      } catch {
-        // Collection unavailable or restricted
-      }
-
-      // 4. Travel Notices ('travel_notices')
-      try {
-        const noticeSnap = await getDocs(collection(this.fb.db, 'travel_notices'));
-        const remoteNotices: RemoteTravelNotice[] = [];
-        noticeSnap.forEach((docSnap) => {
-          const item = this.mapFirestoreNotice(docSnap.id, docSnap.data() as Record<string, unknown>);
-          if (item) remoteNotices.push(item);
-        });
-        if (remoteNotices.length > 0) {
-          this.ngZone.run(() => {
-            this.travelNoticesSubject.next(remoteNotices);
-          });
-        }
-      } catch {
-        // Collection unavailable or restricted
       }
 
-      // 5. Tourism Malaysia News & Media ('tourism_news')
-      try {
-        const newsSnap = await getDocs(collection(this.fb.db, 'tourism_news'));
-        const remoteNews: TourismNewsItem[] = [];
-        newsSnap.forEach((docSnap) => {
-          const item = this.mapFirestoreNewsItem(docSnap.id, docSnap.data() as Record<string, unknown>);
-          if (item) remoteNews.push(item);
-        });
-        if (remoteNews.length > 0) {
-          this.ngZone.run(() => {
-            const mergedNews = [
-              ...remoteNews,
-              ...SEEDED_TOURISM_NEWS.filter((n) => !remoteNews.some((r) => r.id === n.id)),
-            ].sort((a, b) => b.date.localeCompare(a.date));
-            this.newsSubject.next(mergedNews);
-          });
-        }
-      } catch {
-        // Collection unavailable or restricted
-      }
+      if (hasAttractions) this.emitMergedDestinationBuckets();
+      if (hasEvents) this.emitMergedEventBuckets();
       this.persistOfflineCatalog();
     } finally {
       this.syncInFlight = false;

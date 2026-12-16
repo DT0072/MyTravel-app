@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { RAPIDKL_LINE_COLORS, resolveRapidKlLineColor } from '../shared/utils/transport-mode-icon';
 
 export interface GtfsRaptorLeg {
   mode: 'WALK' | 'RAIL' | 'BUS';
@@ -211,8 +212,14 @@ export class GtfsRaptorService {
     const when = params.departureDate;
     const startSeconds = when.getHours() * 3600 + when.getMinutes() * 60;
 
-    const origins = this.findNearbyStops(bundle.stops, params.fromLat, params.fromLon, 1350, 14);
-    const destinations = this.findNearbyStops(bundle.stops, params.toLat, params.toLon, 1350, 14);
+    let origins = this.findNearbyStops(bundle.stops, params.fromLat, params.fromLon, 1350, 14);
+    let destinations = this.findNearbyStops(bundle.stops, params.toLat, params.toLon, 1350, 14);
+    if (origins.length === 0) {
+      origins = this.findNearbyStops(bundle.stops, params.fromLat, params.fromLon, 2600, 10);
+    }
+    if (destinations.length === 0) {
+      destinations = this.findNearbyStops(bundle.stops, params.toLat, params.toLon, 2600, 10);
+    }
 
     if (origins.length === 0 || destinations.length === 0) {
       return [];
@@ -612,7 +619,7 @@ export class GtfsRaptorService {
       primaryMode,
       primaryLine: primaryLeg.badgeLabel || primaryLeg.routeLongName || primaryMode,
       firstBoardingText,
-      color: primaryLeg.badgeColor || '#0b57d0',
+      color: primaryLeg.badgeColor || RAPIDKL_LINE_COLORS.RAPID_BUS,
       isAccessible,
       liveTracked,
       waypoints: allWaypoints,
@@ -624,33 +631,46 @@ export class GtfsRaptorService {
     const upper = `${s} ${longName} ${routeId}`.toUpperCase();
 
     if (upper.includes('BRT') || upper.includes('SUNWAY LINE')) {
-      return { label: 'BRT Sunway Line', color: '#146c43' };
+      return { label: 'BRT Sunway Line', color: RAPIDKL_LINE_COLORS.BRT_SUNWAY };
     }
     if (upper.includes('PORT KLANG') || upper.includes('PELABUHAN KLANG')) {
-      return { label: 'Port Klang Line', color: '#c5221f' };
+      return { label: 'Port Klang Line', color: RAPIDKL_LINE_COLORS.KTM_PORT_KLANG };
     }
     if (upper.includes('SEREMBAN') || upper.includes('BATU CAVES')) {
-      return { label: 'Seremban Line', color: '#1e40af' };
+      return { label: 'Seremban Line', color: RAPIDKL_LINE_COLORS.KTM_SEREMBAN };
+    }
+    if (upper.includes('SKYPARK')) {
+      return { label: 'KTM Skypark', color: RAPIDKL_LINE_COLORS.KTM_SKYPARK };
+    }
+    if (upper.includes('ETS')) {
+      return { label: 'KTM ETS', color: RAPIDKL_LINE_COLORS.KTM_ETS };
     }
     if (s === 'KJL' || upper.includes('KELANA JAYA')) {
-      return { label: 'KJL', color: '#d93025' };
+      return { label: 'KJL', color: RAPIDKL_LINE_COLORS.LRT_KELANA_JAYA };
     }
     if (s === 'KGL' || upper.includes('KAJANG')) {
-      return { label: 'MRT Kajang', color: '#15803d' };
+      return { label: 'MRT Kajang', color: RAPIDKL_LINE_COLORS.MRT_KAJANG };
     }
     if (s === 'PYL' || upper.includes('PUTRAJAYA')) {
-      return { label: 'MRT Putrajaya', color: '#d97706' };
+      return { label: 'MRT Putrajaya', color: RAPIDKL_LINE_COLORS.MRT_PUTRAJAYA };
     }
     if (s === 'AGL' || upper.includes('AMPANG')) {
-      return { label: 'LRT Ampang', color: '#ea580c' };
+      return { label: 'LRT Ampang', color: RAPIDKL_LINE_COLORS.LRT_AMPANG };
     }
     if (s === 'SPL' || upper.includes('SRI PETALING')) {
-      return { label: 'LRT Sri Petaling', color: '#991b1b' };
+      return { label: 'LRT Sri Petaling', color: RAPIDKL_LINE_COLORS.LRT_SRI_PETALING };
     }
     if (s === 'MRL' || upper.includes('MONORAIL')) {
-      return { label: 'KL Monorail', color: '#4d7c0f' };
+      return { label: 'KL Monorail', color: RAPIDKL_LINE_COLORS.KL_MONORAIL };
     }
-    return { label: s || longName || 'Bus', color: '#1a73e8' };
+    if (upper.includes('KLIA TRANSIT')) {
+      return { label: 'KLIA Transit', color: RAPIDKL_LINE_COLORS.ERL_KLIA_TRANSIT };
+    }
+    if (upper.includes('KLIA') || upper.includes('ERL')) {
+      return { label: 'KLIA Ekspres', color: RAPIDKL_LINE_COLORS.ERL_KLIA_EKSPRES };
+    }
+    const label = s || longName || 'Bus';
+    return { label, color: resolveRapidKlLineColor(upper, RAPIDKL_LINE_COLORS.RAPID_BUS) };
   }
 
   private nextDepartureOffset(
@@ -700,6 +720,25 @@ export class GtfsRaptorService {
 
     const gtfsDayIdx = (date.getDay() + 6) % 7;
     return cal[gtfsDayIdx] === 1;
+  }
+
+  findNearestStop(
+    lat: number,
+    lon: number,
+    maxMeters = 2500,
+  ): { stopId: string; name: string; distance: number; lat: number; lng: number } | null {
+    if (!this.cachedBundle) return null;
+    const nearby = this.findNearbyStops(this.cachedBundle.stops, lat, lon, maxMeters, 1);
+    if (nearby.length === 0) return null;
+    const best = nearby[0];
+    const info = this.cachedBundle.stops[best.stopId];
+    return {
+      stopId: best.stopId,
+      name: cleanStopDisplayName(info[0]),
+      distance: Math.round(best.distance),
+      lat: info[1],
+      lng: info[2],
+    };
   }
 
   private findNearbyStops(

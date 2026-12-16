@@ -403,11 +403,26 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
       );
     };
 
+    const rootScale = () => {
+      const rect = root.getBoundingClientRect();
+      return {
+        rect,
+        sx: root.offsetWidth > 0 && rect.width > 0 ? rect.width / root.offsetWidth : 1,
+        sy: root.offsetHeight > 0 && rect.height > 0 ? rect.height / root.offsetHeight : 1,
+      };
+    };
+
     const options = () => {
-      const a = root.getBoundingClientRect();
+      const { rect: a, sx, sy } = rootScale();
       return getOptionElements().map((el) => {
         const b = el.getBoundingClientRect();
-        return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height };
+        return {
+          el,
+          x: (b.left - a.left + b.width / 2) / sx,
+          y: (b.top - a.top + b.height / 2) / sy,
+          w: b.width / sx,
+          h: b.height / sy,
+        };
       });
     };
 
@@ -671,9 +686,11 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
     const measure = (): Box | null => {
       const el = findSelectedElement();
       if (!el) return null;
-      const a = root.getBoundingClientRect();
+      const { rect: a, sx, sy } = rootScale();
       const b = el.getBoundingClientRect();
-      if (b.width < 2 || b.height < 2) return null;
+      const bw = b.width / sx;
+      const bh = b.height / sy;
+      if (bw < 2 || bh < 2) return null;
       const s = engine.resolveColor(surfaceColorOf(root.parentElement));
       surface = [s[0], s[1], s[2]];
       const t = engine.resolveColor(getComputedStyle(root).backgroundColor);
@@ -699,15 +716,17 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
         // When a dark navy pill uses white text at rest, refract crisp royal blue/navy inside the crystal-clear lifted lens
         selectedColor = luminance(selRgba) > 0.78 && luminance(track) > 0.5 ? '#0754cc' : rawSelColor;
       }
-      const ownR = Math.max(cornerOf(el, b.width, b.height), hl ? cornerOf(hl, b.width, b.height) : 0);
-      const rootR = cornerOf(root, a.width, a.height);
-      const rootIsPill = rootR >= Math.min(a.width, a.height) / 2 - 1;
-      const r = ownR > 0 ? ownR : rootIsPill ? Math.min(b.width, b.height) / 2 : 0;
-      const w = b.width;
-      const h = b.height;
+      const ownR = Math.max(cornerOf(el, bw, bh), hl ? cornerOf(hl, bw, bh) : 0);
+      const rootW = a.width / sx;
+      const rootH = a.height / sy;
+      const rootR = cornerOf(root, rootW, rootH);
+      const rootIsPill = rootR >= Math.min(rootW, rootH) / 2 - 1;
+      const r = ownR > 0 ? ownR : rootIsPill ? Math.min(bw, bh) / 2 : 0;
+      const w = bw;
+      const h = bh;
       return {
-        x: b.left - a.left + w / 2,
-        y: b.top - a.top + h / 2,
+        x: (b.left - a.left + b.width / 2) / sx,
+        y: (b.top - a.top + b.height / 2) / sy,
         w,
         h,
         r: r >= Math.min(w, h) / 2 - 0.5 ? null : r,
@@ -750,8 +769,14 @@ export class LiquidGlassLensDirective implements AfterViewInit, OnChanges, OnDes
     let downOption: HTMLElement | null = null;
     let suppressClickTarget: HTMLElement | null = null;
     let suppressClickTimer = 0;
-    const localX = (e: PointerEvent) => e.clientX - root.getBoundingClientRect().left;
-    const localY = (e: PointerEvent) => e.clientY - root.getBoundingClientRect().top;
+    const localX = (e: PointerEvent) => {
+      const { rect, sx } = rootScale();
+      return (e.clientX - rect.left) / sx;
+    };
+    const localY = (e: PointerEvent) => {
+      const { rect, sy } = rootScale();
+      return (e.clientY - rect.top) / sy;
+    };
 
     const appear = () => {
       holdTimer = 0;

@@ -485,6 +485,7 @@ export class LiquidGlassLayerDirective implements AfterViewInit, OnChanges, OnDe
         host.dataset['glassReady'] = '';
       },
       lost: () => {
+        ready = false;
         delete host.dataset['glassReady'];
         view.grow = 1;
       },

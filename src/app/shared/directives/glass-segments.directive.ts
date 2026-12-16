@@ -128,7 +128,8 @@ export class GlassSegmentsDirective implements AfterViewInit, OnDestroy {
     const y = el.offsetTop;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const radius = window.getComputedStyle(el).borderRadius || '980px';
+    const rawR = parseFloat(window.getComputedStyle(el).borderTopLeftRadius) || 0;
+    const radius = rawR > 0 ? window.getComputedStyle(el).borderRadius : '980px';
 
     this.currentY = y;
     lens.style.borderRadius = radius;

@@ -3153,6 +3153,7 @@ function createEngine(): GlassEngine | null {
     let regroup = meltsChanged
     meltsChanged = false
     for (const v of views) {
+      const wasLitBeforeStep = (flashes.get(v)?.glow.x ?? 0) > 0.004 || (lights.get(v)?.glow.x ?? 0) > 0.004
       const stepped = v.step(dt, still)
       // After the view's own springs: its `grow` is this frame's.
       const pulled = stepPull(v, dt, still)
@@ -3161,7 +3162,8 @@ function createEngine(): GlassEngine | null {
       const lit = stepLight(v, dt, still)
       const flashing = stepFlash(v, dt, still)
       const glowing = lit || flashing
-      if (moving || glowing) running = busy = true
+      const isLitAfterStep = (flashes.get(v)?.glow.x ?? 0) > 0.004 || (lights.get(v)?.glow.x ?? 0) > 0.004
+      if (moving || glowing || (wasLitBeforeStep && !isLitAfterStep)) running = busy = true
       const melts = melting && v.button === true
       if (melts && v.visible !== shownButtons.has(v)) regroup = true
       // Its picture of the surroundings is on its way to the next (MIRROR.fade): it is drawn on
@@ -3512,11 +3514,12 @@ function createEngine(): GlassEngine | null {
     attributes: true,
     attributeFilter: ['class', 'data-theme', 'style'],
   })
-  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
+  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] })
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll)
   // A radial bend scales with the viewport.
   window.addEventListener('resize', invalidateAll, { passive: true })
-  glCanvas.addEventListener('webglcontextlost', () => {
+  glCanvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
     dead = true
     for (const v of views) {
       v.lost()
@@ -3531,7 +3534,7 @@ function createEngine(): GlassEngine | null {
     }
     pulls.clear()
     startCoast()
-    engine = undefined
+    rawEngine = undefined
   })
 
   return {
@@ -3542,6 +3545,7 @@ function createEngine(): GlassEngine | null {
     },
     remove: (v) => {
       views.delete(v)
+      shown.delete(v)
       lights.delete(v)
       flashes.delete(v)
       // The glass that melted into it lets go.
@@ -3592,11 +3596,76 @@ function createEngine(): GlassEngine | null {
   }
 }
 
-let engine: GlassEngine | null | undefined
+let rawEngine: GlassEngine | null | undefined
+let proxyEngine: GlassEngine | null = null
+const activeViews = new Set<GlassView>()
+const activeDrivers = new Map<(dt: number) => boolean, () => void>()
+let recoveryBound = false
+
+function ensureRawEngine(): GlassEngine | null {
+  if (typeof window === 'undefined') return null
+  if (rawEngine === undefined) {
+    rawEngine = createEngine()
+    if (rawEngine) {
+      for (const v of activeViews) {
+        v.dirty = true
+        rawEngine.add(v)
+      }
+      for (const [step, prevStop] of activeDrivers) {
+        prevStop()
+        activeDrivers.set(step, rawEngine.drive(step))
+      }
+    }
+  }
+  return rawEngine
+}
+
+function bindRecoveryListeners(): void {
+  if (recoveryBound || typeof document === 'undefined') return
+  recoveryBound = true
+  const recoverIfNeeded = () => {
+    if (document.visibilityState === 'visible' && rawEngine === undefined && activeViews.size > 0) {
+      ensureRawEngine()
+    }
+  }
+  document.addEventListener('visibilitychange', recoverIfNeeded)
+  window.addEventListener('pageshow', recoverIfNeeded)
+  window.addEventListener('focus', recoverIfNeeded)
+}
 
 /** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
 export function getGlassEngine(): GlassEngine | null {
   if (typeof window === 'undefined') return null
-  if (engine === undefined) engine = createEngine()
-  return engine
+  if (!ensureRawEngine()) return null
+  bindRecoveryListeners()
+  if (!proxyEngine) {
+    proxyEngine = {
+      add: (v) => {
+        activeViews.add(v)
+        ensureRawEngine()?.add(v)
+      },
+      remove: (v) => {
+        activeViews.delete(v)
+        rawEngine?.remove(v)
+      },
+      wake: () => {
+        ensureRawEngine()?.wake()
+      },
+      light: (v, how) => {
+        ensureRawEngine()?.light(v, how)
+      },
+      lit: (v) => rawEngine?.lit(v) ?? false,
+      drive: (step) => {
+        const stopInner = ensureRawEngine()?.drive(step) ?? (() => {})
+        activeDrivers.set(step, stopInner)
+        return () => {
+          const currentStop = activeDrivers.get(step)
+          activeDrivers.delete(step)
+          currentStop?.()
+        }
+      },
+      resolveColor: (raw) => ensureRawEngine()?.resolveColor(raw) ?? [1, 1, 1, 1],
+    }
+  }
+  return proxyEngine
 }

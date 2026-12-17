@@ -148,7 +148,7 @@
           <div><strong>{{ activeJourney.from }}</strong><small>{{ t(copy.departs) }} {{ activeJourney.depart }}</small></div>
           <div><strong>{{ activeJourney.to }}</strong><small>{{ t(copy.arrives) }} {{ activeJourney.arrive }}</small></div>
         </div>
-        <div class="route-line"><i></i><span><ion-icon aria-hidden="true" [name]="activeJourneyIconName()"></ion-icon></span><i></i></div>
+        <div class="route-line"><i></i><span [style.background]="activeJourneyColor()" [style.color]="transitBadgeTextColor(activeJourneyColor())"><ion-icon aria-hidden="true" [name]="activeJourneyIconName()"></ion-icon></span><i></i></div>
         <div class="journey-footer">
           <small>{{ activeJourneyModeLabel() }} · {{ activeJourney.duration }} <em class="journey-cue">{{ t(copy.activeJourneyDetailsCue) }}</em></small>
           <button type="button" [attr.aria-label]="completeJourneyAriaLabel()" (click)="$event.stopPropagation(); completeJourney()">{{ t(copy.completeJourney) }}</button>
@@ -220,7 +220,7 @@
               <strong>{{ dest.name }}</strong>
               <p>{{ dest.backgroundStory ? t(dest.backgroundStory) : t(dest.description) }}</p>
               <div class="spotlight-poi-foot">
-                <span><ion-icon aria-hidden="true" name="train-outline"></ion-icon><em class="hub-label">{{ dest.nearestHub }}</em></span>
+                <span><ion-icon aria-hidden="true" name="train-outline" [style.color]="transitColorFor(dest.transitLine || dest.nearestHub)"></ion-icon><em class="hub-label">{{ dest.nearestHub }}</em></span>
                 <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
               </div>
             </div>
@@ -457,7 +457,7 @@
           </div>
           <div>
             <small>
-              <ion-icon aria-hidden="true" [name]="selectedEvent.eventType === 'webinar' ? 'videocam-outline' : 'train-outline'"></ion-icon>
+              <ion-icon aria-hidden="true" [name]="selectedEvent.eventType === 'webinar' ? 'videocam-outline' : 'train-outline'" [style.color]="selectedEvent.eventType === 'webinar' ? null : transitColorFor(selectedEvent.transitHint)"></ion-icon>
               {{ selectedEvent.eventType === 'webinar' ? t(copy.webinarSessionLabel) : t(copy.eventTransitLabel) }}
             </small>
             <strong>{{ selectedEvent.transitHint }}</strong>
@@ -541,7 +541,7 @@
                 <span class="event-type-chip" *ngIf="event.categoryBadge">{{ t(event.categoryBadge) }}</span>
                 <b>{{ t(event.title) }}</b>
                 <small>{{ t(event.description) }}</small>
-                <em class="event-transit-pill"><ion-icon [name]="event.eventType === 'webinar' ? 'videocam-outline' : 'train-outline'" aria-hidden="true"></ion-icon> {{ event.transitHint }}</em>
+                <em class="event-transit-pill"><ion-icon [name]="event.eventType === 'webinar' ? 'videocam-outline' : 'train-outline'" [style.color]="event.eventType === 'webinar' ? null : transitColorFor(event.transitHint)" aria-hidden="true"></ion-icon> {{ event.transitHint }}</em>
               </div>
               <ion-icon aria-hidden="true" name="chevron-forward"></ion-icon>
             </button>
@@ -695,11 +695,11 @@
 
         <div class="sheet-detail-meta-grid">
           <div>
-            <small><ion-icon aria-hidden="true" name="train-outline"></ion-icon> {{ t(copy.nearestHubLabel) }}</small>
+            <small><ion-icon aria-hidden="true" name="train-outline" [style.color]="transitColorFor(selectedDestination.transitLine || selectedDestination.nearestHub)"></ion-icon> {{ t(copy.nearestHubLabel) }}</small>
             <strong>{{ selectedDestination.nearestHub }}</strong>
           </div>
           <div>
-            <small><ion-icon aria-hidden="true" name="bus-outline"></ion-icon> {{ t(copy.transitLineLabel) }}</small>
+            <small><ion-icon aria-hidden="true" name="bus-outline" [style.color]="transitColorFor(selectedDestination.transitLine)"></ion-icon> {{ t(copy.transitLineLabel) }}</small>
             <strong>{{ selectedDestination.transitLine }}</strong>
           </div>
           <div>
@@ -806,7 +806,7 @@
               </div>
               <p>{{ t(dest.description) }}</p>
               <div class="explore-meta">
-                <span><ion-icon name="train-outline" aria-hidden="true"></ion-icon> {{ dest.nearestHub }}</span>
+                <span><ion-icon name="train-outline" [style.color]="transitColorFor(dest.transitLine || dest.nearestHub)" aria-hidden="true"></ion-icon> {{ dest.nearestHub }}</span>
                 <span *ngIf="dest.wheelchairFriendly" class="access-tag"><ion-icon name="accessibility-outline" aria-hidden="true"></ion-icon> {{ t(copy.wheelchairFriendly) }}</span>
               </div>
               <div class="explore-card-actions">
@@ -862,8 +862,8 @@
             <ion-icon name="walk-outline" aria-hidden="true"></ion-icon>
           </span>
           <span class="j-leg-transit" *ngIf="leg.type === 'transit'">
-            <ion-icon [name]="leg.icon" aria-hidden="true"></ion-icon>
-            <em [style.background]="leg.badgeColor">{{ leg.badgeLabel }}</em>
+            <ion-icon [name]="leg.icon" [style.color]="transitColorFor(leg.badgeLabel, leg.badgeColor)" aria-hidden="true"></ion-icon>
+            <em [style.background]="leg.badgeColor" [style.color]="transitBadgeTextColor(leg.badgeColor)">{{ leg.badgeLabel }}</em>
           </span>
           <ion-icon *ngIf="!lastLeg" class="j-leg-sep" name="chevron-forward" aria-hidden="true"></ion-icon>
         </ng-container>

@@ -24,7 +24,12 @@ import {
   buildVerificationProgress,
   VerificationTaskDefinition,
 } from '../shared/utils/verification-tasks';
-import { getTransportModeIconName } from '../shared/utils/transport-mode-icon';
+import {
+  getTransitBadgeTextColor,
+  getTransitReadableTextColor,
+  getTransportModeIconName,
+  resolveRapidKlLineColor,
+} from '../shared/utils/transport-mode-icon';
 import { getTransportModeLabel } from '../shared/utils/transport-mode-label';
 
 type LocalizedText = Record<AppLanguage, string>;
@@ -1405,6 +1410,19 @@ export class Tab1Page implements OnDestroy {
 
   activeJourneyIconName(): string {
     return getTransportModeIconName(this.activeJourney?.mode ?? '');
+  }
+
+  activeJourneyColor(): string {
+    if (this.activeJourney?.color) return this.activeJourney.color;
+    return resolveRapidKlLineColor(`${this.activeJourney?.mode ?? ''} ${this.activeJourney?.detail ?? ''}`);
+  }
+
+  transitBadgeTextColor(bgColor?: string): string {
+    return getTransitBadgeTextColor(bgColor);
+  }
+
+  transitColorFor(lineOrHub?: string, explicitColor?: string): string {
+    return getTransitReadableTextColor(explicitColor || resolveRapidKlLineColor(lineOrHub || ''));
   }
 
   activeJourneyModeLabel(): string {

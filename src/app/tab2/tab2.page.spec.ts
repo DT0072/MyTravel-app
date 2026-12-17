@@ -88,7 +88,19 @@ describe('Tab2Page', () => {
     ]);
     navigationService = jasmine.createSpyObj<NavigationService>(
       'NavigationService',
-      ['getModes', 'getServiceStatuses', 'getAllServiceStatuses', 'getRecentLocations', 'buildPlan', 'swapLocations', 'findLocationCoords', 'getLocationSuggestions'],
+      [
+        'getModes',
+        'getServiceStatuses',
+        'getAllServiceStatuses',
+        'getRecentLocations',
+        'buildPlan',
+        'swapLocations',
+        'findLocationCoords',
+        'getLocationSuggestions',
+        'registerLocation',
+        'searchMalaysiaPlacesRemote',
+        'reverseGeocodeMalaysia',
+      ],
     );
 
     accessibilityPreferencesService.getPreferences.and.returnValue(preferences);
@@ -98,6 +110,14 @@ describe('Tab2Page', () => {
     navigationService.getAllServiceStatuses.and.returnValue([]);
     navigationService.getRecentLocations.and.returnValue(of<RecentLocation[]>([]));
     navigationService.getLocationSuggestions.and.returnValue([]);
+    navigationService.searchMalaysiaPlacesRemote.and.resolveTo([]);
+    navigationService.reverseGeocodeMalaysia.and.resolveTo({
+      name: 'Bandar Sunway, Subang Jaya',
+      subtitle: 'Current GPS Location',
+      state: 'Selangor',
+      lat: 3.0659,
+      lng: 101.6085,
+    });
     navigationService.findLocationCoords.and.returnValue({
       name: 'KL Sentral',
       subtitle: 'Transit Hub',
@@ -129,6 +149,17 @@ describe('Tab2Page', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
     expect(component.savedNoticeCount).toBe(0);
+  });
+
+  it('clears from and to location inputs cleanly', () => {
+    component.from = 'Sunway Medical Centre';
+    component.to = "Taylor's University Lakeside Campus";
+    component.clearLocationInput('from');
+    expect(component.from).toBe('');
+    expect(component.activeInputField).toBe('from');
+    component.clearLocationInput('to');
+    expect(component.to).toBe('');
+    expect(component.activeInputField).toBe('to');
   });
 
   it('refreshes saved notice count when the page re-enters', () => {

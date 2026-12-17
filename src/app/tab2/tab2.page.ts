@@ -19,7 +19,12 @@ import { AppJourney, AppStateService } from '../services/app-state.service';
 import { GtfsRealtimeService, GtfsRealtimeSnapshot } from '../services/gtfs-realtime.service';
 import { PassportService } from '../services/passport.service';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
-import { getTransportModeIconName } from '../shared/utils/transport-mode-icon';
+import {
+  getTransitBadgeTextColor,
+  getTransitReadableTextColor,
+  getTransportModeIconName,
+  resolveRapidKlLineColor,
+} from '../shared/utils/transport-mode-icon';
 import { getTransportModeLabel } from '../shared/utils/transport-mode-label';
 
 type LocalizedText = Record<AppLanguage, string>;
@@ -111,8 +116,14 @@ const NAVIGATION_COPY = {
   fromPlaceholder: { EN: 'e.g. KL Sentral or current location', BM: 'cth. KL Sentral atau lokasi semasa' },
   toPlaceholder: { EN: 'e.g. Pasar Seni, George Town, Melaka', BM: 'cth. Pasar Seni, George Town, Melaka' },
   useMyLocation: { EN: 'Use my current location', BM: 'Guna lokasi semasa saya' },
-  locatingToast: { EN: 'Detecting nearest Malaysian transit hub...', BM: 'Mengesan hab transit Malaysia terdekat...' },
-  locatedToast: { EN: 'Current location set to nearest transit hub', BM: 'Lokasi semasa ditetapkan ke hab transit terdekat' },
+  clearLocation: { EN: 'Clear location', BM: 'Kosongkan lokasi' },
+  searchingPlaces: { EN: 'Searching Malaysia places...', BM: 'Mencari lokasi di Malaysia...' },
+  locatingToast: { EN: 'Detecting your current GPS location...', BM: 'Mengesan lokasi GPS semasa anda...' },
+  locatedToast: { EN: 'Current location detected', BM: 'Lokasi semasa dikesan' },
+  locationUnavailableToast: {
+    EN: 'Could not get GPS location. Enable Location Services for MyTravel.',
+    BM: 'Tidak dapat mengesan lokasi GPS. Aktifkan Perkhidmatan Lokasi untuk MyTravel.',
+  },
   exploreLiveMap: { EN: 'Open interactive map', BM: 'Buka peta interaktif' },
   liveMapKicker: { EN: 'LIVE TRANSIT & TOURISM MAP', BM: 'PETA TRANSIT & PELANCONGAN LANGSUNG' },
   liveMapTitle: { EN: 'Malaysia transit explorer', BM: 'Peneroka transit Malaysia' },
@@ -201,6 +212,8 @@ export class Tab2Page implements OnDestroy {
   highlightedLine = '';
   activeInputField: 'from' | 'to' | null = null;
   locationSuggestions: TransitLocationSuggestion[] = [];
+  isSearchingLocations = false;
+  userCoords: { lat: number; lng: number; label: string } | null = null;
   mapHubs = MALAYSIA_TRANSIT_LOCATIONS.slice(0, 6);
   selectedMapLocation: TransitLocationSuggestion = MALAYSIA_TRANSIT_LOCATIONS[0];
   toast = '';
@@ -210,6 +223,8 @@ export class Tab2Page implements OnDestroy {
   managingRecentLocations = false;
   private hasManualSortSelection = false;
   private previousFocusedElement: HTMLElement | null = null;
+  private geocodeAbort: AbortController | null = null;
+  private autoLocatedOnce = false;
 
   constructor() {
     this.applyAccessibilityPreferences(this.accessibilityPreferencesService.getPreferences());
@@ -260,6 +275,10 @@ export class Tab2Page implements OnDestroy {
     this.applyAccessibilityPreferences(this.accessibilityPreferencesService.getPreferences(), this.view === 'results');
     this.refreshLocalizedData();
     queueMicrotask(() => void this.gtfsRealtime.refresh());
+    if (!this.autoLocatedOnce && !this.userCoords) {
+      this.autoLocatedOnce = true;
+      this.useCurrentLocation(true);
+    }
   }
 
   ionViewWillLeave(): void {
@@ -276,6 +295,8 @@ export class Tab2Page implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.geocodeAbort?.abort();
+    this.geocodeAbort = null;
     this.routePlanSubscription?.unsubscribe();
     this.localizedDataSubscription.unsubscribe();
     this.queryParamsSubscription.unsubscribe();
@@ -350,6 +371,14 @@ export class Tab2Page implements OnDestroy {
 
   modeIconName(mode: string): string {
     return getTransportModeIconName(mode);
+  }
+
+  transitBadgeTextColor(bgColor?: string): string {
+    return getTransitBadgeTextColor(bgColor);
+  }
+
+  transitReadableColor(color?: string, lineFallback = ''): string {
+    return getTransitReadableTextColor(color || resolveRapidKlLineColor(lineFallback));
   }
 
   resultsSummaryIconName(): string {
@@ -484,8 +513,21 @@ export class Tab2Page implements OnDestroy {
   }
 
   openInteractiveMap(): void {
-    const focusQuery = this.to.trim() || this.from.trim() || 'KL Sentral';
-    this.selectedMapLocation = this.navigationService.findLocationCoords(focusQuery);
+    const focusQuery = this.to.trim() || this.from.trim();
+    if (focusQuery) {
+      this.selectedMapLocation = this.navigationService.findLocationCoords(focusQuery);
+    } else if (this.userCoords) {
+      this.selectedMapLocation = {
+        name: this.userCoords.label,
+        subtitle: 'Current GPS Location',
+        state: 'Malaysia',
+        lat: this.userCoords.lat,
+        lng: this.userCoords.lng,
+      };
+    } else {
+      this.selectedMapLocation = this.navigationService.findLocationCoords('KL Sentral');
+      this.useCurrentLocation(true);
+    }
     this.activeOverlaySheet = 'map';
   }
 
@@ -512,52 +554,124 @@ export class Tab2Page implements OnDestroy {
     this.activeInputField = field;
     const query = field === 'from' ? this.from : this.to;
     this.locationSuggestions = this.navigationService.getLocationSuggestions(query);
+    if (query.trim().length >= 3) {
+      this.scheduleRemoteLocationSearch(field, query);
+    }
   }
 
   onLocationInputChange(field: 'from' | 'to', value: string): void {
     this.plannerError = '';
     this.activeInputField = field;
     this.locationSuggestions = this.navigationService.getLocationSuggestions(value);
+    this.scheduleRemoteLocationSearch(field, value);
+  }
+
+  clearLocationInput(field: 'from' | 'to'): void {
+    this.geocodeAbort?.abort();
+    this.isSearchingLocations = false;
+    this.plannerError = '';
+    if (field === 'from') {
+      this.from = '';
+    } else {
+      this.to = '';
+    }
+    this.activeInputField = field;
+    this.locationSuggestions = this.navigationService.getLocationSuggestions('');
   }
 
   onLocationInputBlur(): void {
     this.uiTimeouts.schedule('blur-suggestions', () => {
       this.activeInputField = null;
+      this.isSearchingLocations = false;
     }, 180);
   }
 
   pickLocationSuggestion(field: 'from' | 'to', suggestion: TransitLocationSuggestion): void {
+    this.navigationService.registerLocation(suggestion);
     if (field === 'from') {
       this.from = suggestion.name;
     } else {
       this.to = suggestion.name;
     }
+    this.selectedMapLocation = suggestion;
     this.plannerError = '';
     this.activeInputField = null;
+    this.isSearchingLocations = false;
   }
 
-  useCurrentLocation(): void {
-    this.notify(this.t(this.copy.locatingToast));
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const nearest = this.findNearestTransitHub(pos.coords.latitude, pos.coords.longitude);
-          this.from = nearest.name;
-          this.plannerError = '';
-          this.notify(`${this.t(this.copy.locatedToast)}: ${nearest.name}`);
-        },
-        () => {
-          this.from = 'KL Sentral';
-          this.plannerError = '';
-          this.notify(`${this.t(this.copy.locatedToast)}: KL Sentral`);
-        },
-        { timeout: 3500 },
-      );
-    } else {
-      this.from = 'KL Sentral';
-      this.plannerError = '';
-      this.notify(`${this.t(this.copy.locatedToast)}: KL Sentral`);
+  useCurrentLocation(silent = false): void {
+    if (!silent) {
+      this.notify(this.t(this.copy.locatingToast));
     }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      if (!silent) {
+        this.notify(this.t(this.copy.locationUnavailableToast));
+      }
+      return;
+    }
+
+    const onPosition = (pos: GeolocationPosition) => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      void this.navigationService.reverseGeocodeMalaysia(lat, lng).then((resolved) => {
+        this.userCoords = { lat, lng, label: resolved.name };
+        this.navigationService.registerLocation(resolved);
+        if (!silent || (!this.from.trim() && !this.to.trim())) {
+          this.selectedMapLocation = resolved;
+        }
+        if (!silent) {
+          this.from = resolved.name;
+          this.plannerError = '';
+          this.notify(`${this.t(this.copy.locatedToast)}: ${resolved.name}`);
+        }
+      });
+    };
+
+    const onFallbackError = () => {
+      if (!silent) {
+        this.notify(this.t(this.copy.locationUnavailableToast));
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onPosition,
+      () => {
+        // Retry once with lower accuracy (Wi-Fi/cell triangulation) before failing
+        navigator.geolocation.getCurrentPosition(
+          onPosition,
+          onFallbackError,
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 },
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+    );
+  }
+
+  private scheduleRemoteLocationSearch(field: 'from' | 'to', query: string): void {
+    this.geocodeAbort?.abort();
+    const clean = query.trim();
+    if (clean.length < 3) {
+      this.isSearchingLocations = false;
+      return;
+    }
+    this.isSearchingLocations = true;
+    this.uiTimeouts.schedule('remote-geocode', () => {
+      const controller = new AbortController();
+      this.geocodeAbort = controller;
+      void this.navigationService.searchMalaysiaPlacesRemote(clean, controller.signal).then((remoteHits) => {
+        if (controller.signal.aborted || this.activeInputField !== field) {
+          return;
+        }
+        this.isSearchingLocations = false;
+        const localHits = this.navigationService.getLocationSuggestions(clean);
+        const seen = new Set(localHits.map((h) => h.name.toLowerCase()));
+        const merged = [
+          ...localHits,
+          ...remoteHits.filter((r) => !seen.has(r.name.toLowerCase())),
+        ].slice(0, 10);
+        this.locationSuggestions = merged;
+      });
+    }, 280);
   }
 
   openExternalGoogleMaps(): void {
@@ -567,19 +681,6 @@ export class Tab2Page implements OnDestroy {
     if (typeof window !== 'undefined') {
       window.open(url, '_blank', 'noopener,noreferrer');
     }
-  }
-
-  private findNearestTransitHub(lat: number, lng: number): TransitLocationSuggestion {
-    let best = MALAYSIA_TRANSIT_LOCATIONS[0];
-    let bestDist = Number.POSITIVE_INFINITY;
-    for (const loc of MALAYSIA_TRANSIT_LOCATIONS) {
-      const dist = Math.hypot(loc.lat - lat, loc.lng - lng);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = loc;
-      }
-    }
-    return best;
   }
 
   trackById(_index: number, item: { id: string }): string {

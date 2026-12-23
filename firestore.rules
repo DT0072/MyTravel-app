@@ -191,7 +191,9 @@ service cloud.firestore {
         'homeState',
         'isVerified',
         'bio',
-        'role'
+        'role',
+        'preferences',
+        'updatedAt'
       ];
       let requiredKeys = ['uid', 'displayName', 'initials', 'ecoPoints', 'isGuest', 'createdAt'];
 
@@ -594,6 +596,26 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isAdmin() && isValidLocationRecord(request.resource.data);
       allow delete: if isAdmin();
+    }
+
+    match /rewards/{rewardId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /verification_tasks/{taskId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /curated_trails/{trailId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /niche_experiences/{experienceId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
     }
 
     // 3. Authenticated Community Submissions & Moderation Workflows

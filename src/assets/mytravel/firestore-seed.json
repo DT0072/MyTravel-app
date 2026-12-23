@@ -608,7 +608,7 @@
       "category": "Attraction",
       "att_price": "Free",
       "att_name": "Gurney Plaza",
-      "att_image": "https://lh5.googleusercontent.com/p/AF1QipMsxKqZEUzBcXewxGf8uoq8m6vxpBLJ_jRgL8Zp=w1080-k-no",
+      "att_image": "assets/mytravel/george-town.png",
       "att_id": "25",
       "verified_status": "Verified",
       "highlights": [
@@ -2767,7 +2767,7 @@
       "halal_certified": "N/A",
       "att_price": "Free",
       "att_name": "Gurney Plaza",
-      "att_image": "https://lh5.googleusercontent.com/p/AF1QipMsxKqZEUzBcXewxGf8uoq8m6vxpBLJ_jRgL8Zp=w1080-k-no",
+      "att_image": "assets/mytravel/george-town.png",
       "att_id": "25",
       "highlights": [
         "Gurney Plaza is a shopping mall that offers a diverse selection of retail outlets, including international fashion brands, boutique stores, electronics shops, bookstores, and more",
@@ -9557,7 +9557,7 @@
       "event_name": "Hungry Ghost Festival",
       "event_location": "George Town & Around Penang",
       "event_desc": "It is believed to be when the Gates of Hell are opened for spirits and ghosts to roam freely. Makeshift altars are erected at roadsides where giant joss sticks are lit and food offered. Staged operas are also conducted for the entertainment of ghosts, spirits, and the public on a nightly basis.",
-      "event_image": "https://lh5.googleusercontent.com/FcaiTuKXizx9UQpDjperqMgGa4MAMBFgpCzAAcgh6Gph90d7gnMwDXc4dnKJTY6LXbM2ibJutJCsV7K8RQALpAFY3IXn1I2lOY13UU6OXhDPR8B5uJHnNqTYx3xGrqdJxo9WNJTh",
+      "event_image": "assets/mytravel/george-town.png",
       "event_date": "16 August 2026 - 30 August 2026",
       "id": "clpace23nhKQorElAVEW"
     },

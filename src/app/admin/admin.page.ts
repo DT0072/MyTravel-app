@@ -1,8 +1,10 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { doc, setDoc } from 'firebase/firestore';
 import { Subscription } from 'rxjs';
 import { AccessibilityPreferencesService, AppLanguage } from '../services/accessibility-preferences.service';
 import { AppStateService, SavedCommunityTip, VerificationSubmission } from '../services/app-state.service';
+import { FirebaseService } from '../services/firebase.service';
 import {
   TourismDataService,
   TourismDestination,
@@ -112,6 +114,7 @@ export class AdminPage implements OnInit, OnDestroy {
   private readonly appState = inject(AppStateService);
   private readonly a11y = inject(AccessibilityPreferencesService);
   private readonly tourismData = inject(TourismDataService);
+  private readonly fb = inject(FirebaseService);
   private readonly sub = new Subscription();
 
   language: AppLanguage = 'EN';
@@ -236,6 +239,18 @@ export class AdminPage implements OnInit, OnDestroy {
   updateLocationStatus(loc: AdminLocationRecord, status: LocationRecordStatus): void {
     loc.status = status;
     loc.updatedAt = this.language === 'BM' ? 'Baru sahaja' : 'Just now';
+    if (this.fb?.db) {
+      void setDoc(
+        doc(this.fb.db, 'attdatas', loc.id),
+        {
+          verified_status: status,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true },
+      ).catch(() => {
+        // Offline / non-admin rules fallback keeps local state updated.
+      });
+    }
     this.notify(
       this.language === 'BM'
         ? `${loc.name} dikemas kini kepada ${status}.`

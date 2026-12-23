@@ -1,9 +1,11 @@
 import { Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { collection, getDocs } from 'firebase/firestore';
 import { Subscription, skip } from 'rxjs';
 import { AccessibilityPreferencesService, AppLanguage } from '../services/accessibility-preferences.service';
 import { AppJourney, AppStateService } from '../services/app-state.service';
 import { AuthService, UserProfile } from '../services/auth.service';
+import { FirebaseService } from '../services/firebase.service';
 import { PassportService } from '../services/passport.service';
 import {
   DestinationCategory,
@@ -299,6 +301,7 @@ export class Tab1Page implements OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly passportService = inject(PassportService);
   private readonly tourismDataService = inject(TourismDataService);
+  private readonly fb = inject(FirebaseService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authSubscription = new Subscription();
@@ -400,7 +403,7 @@ export class Tab1Page implements OnDestroy {
     'Labuan',
   ];
 
-  readonly curatedTrails: CuratedRailTrail[] = [
+  curatedTrails: CuratedRailTrail[] = [
     {
       id: 'trail-penang-unesco',
       state: 'Penang',
@@ -531,7 +534,7 @@ export class Tab1Page implements OnDestroy {
     { EN: 'Ride LRT, MRT or ETS to earn +20 Eco-Points!', BM: 'Naiki LRT, MRT atau ETS untuk raih +20 Mata Eko!' },
   ];
 
-  readonly nicheExperiences: NicheExperienceCard[] = [
+  nicheExperiences: NicheExperienceCard[] = [
     {
       id: 'niche-heritage-rail',
       icon: 'train-outline',
@@ -602,6 +605,39 @@ export class Tab1Page implements OnDestroy {
       }),
     );
     this.startHeroCarousel();
+    void this.syncExploreCatalogsFromFirestore();
+  }
+
+  private async syncExploreCatalogsFromFirestore(): Promise<void> {
+    if (!this.fb?.db) return;
+    try {
+      const [trailsSnap, nicheSnap] = await Promise.allSettled([
+        getDocs(collection(this.fb.db, 'curated_trails')),
+        getDocs(collection(this.fb.db, 'niche_experiences')),
+      ]);
+      if (trailsSnap.status === 'fulfilled' && !trailsSnap.value.empty) {
+        const trails: CuratedRailTrail[] = [];
+        trailsSnap.value.forEach((docSnap) => {
+          const data = docSnap.data() as Partial<CuratedRailTrail>;
+          if (data.title && Array.isArray(data.stops)) {
+            trails.push({ ...data, id: data.id ?? docSnap.id } as CuratedRailTrail);
+          }
+        });
+        if (trails.length > 0) this.curatedTrails = trails;
+      }
+      if (nicheSnap.status === 'fulfilled' && !nicheSnap.value.empty) {
+        const niches: NicheExperienceCard[] = [];
+        nicheSnap.value.forEach((docSnap) => {
+          const data = docSnap.data() as Partial<NicheExperienceCard>;
+          if (data.title && data.category) {
+            niches.push({ ...data, id: data.id ?? docSnap.id } as NicheExperienceCard);
+          }
+        });
+        if (niches.length > 0) this.nicheExperiences = niches;
+      }
+    } catch {
+      // Offline / rules fallback keeps local arrays intact.
+    }
   }
 
   private hasEnteredOnce = false;

@@ -1082,7 +1082,10 @@ export class TourismDataService implements OnDestroy {
     }
   }
 
-  refreshFromFirestore(): Promise<void> {
+  refreshFromFirestore(force = false): Promise<void> {
+    if (!force && this.realtimeStarted) {
+      return Promise.resolve();
+    }
     return this.syncFromFirestore();
   }
 

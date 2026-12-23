@@ -1,6 +1,7 @@
 import { Component, OnDestroy, ViewChild, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent } from '@ionic/angular';
+import { collection, getDocs } from 'firebase/firestore';
 import { Subscription } from 'rxjs';
 import {
   AccessibilityPreferences,
@@ -12,6 +13,7 @@ import {
 } from '../services/accessibility-preferences.service';
 import { AppStateService, PointTransaction } from '../services/app-state.service';
 import { AuthService, UserProfile } from '../services/auth.service';
+import { FirebaseService } from '../services/firebase.service';
 import { PassportService, ProfileStamp } from '../services/passport.service';
 import { TourismDataService } from '../services/tourism-data.service';
 import { ManagedTimeouts } from '../shared/utils/managed-timeouts';
@@ -372,6 +374,7 @@ export class Tab4Page implements OnDestroy {
   private readonly accessibilityPreferencesService = inject(AccessibilityPreferencesService);
   private readonly appStateService = inject(AppStateService);
   private readonly authService = inject(AuthService);
+  private readonly fb = inject(FirebaseService);
   private readonly passportService = inject(PassportService);
   private readonly tourismDataService = inject(TourismDataService);
   private readonly router = inject(Router);
@@ -396,6 +399,10 @@ export class Tab4Page implements OnDestroy {
     return this.authService.isAuthenticated;
   }
 
+  get isAdmin(): boolean {
+    return this.authService.isAdmin;
+  }
+
   get menuItems(): ProfileMenuItem[] {
     const items: ProfileMenuItem[] = [
       { id: 'community-profile', title: this.copy.menuCommunityProfile, description: this.copy.menuCommunityProfileCopy, icon: 'person-circle-outline', action: 'route', target: '/tabs/tab3?view=creator' },
@@ -407,17 +414,18 @@ export class Tab4Page implements OnDestroy {
       { id: 'privacy', title: this.copy.menuPrivacy, description: this.copy.menuPrivacyCopy, icon: 'shield-outline', action: 'route', target: '/tabs/profile/privacy' },
       { id: 'help', title: this.copy.menuHelp, description: this.copy.menuHelpCopy, icon: 'help-circle-outline', action: 'route', target: '/tabs/profile/help' },
     ];
+    if (this.isAdmin) {
+      items.push({ id: 'admin', title: this.copy.menuAdmin, description: this.copy.menuAdminCopy, icon: 'shield-checkmark-outline', action: 'route', target: '/admin' });
+    }
     if (this.isAuthenticated) {
-      items.push(
-        { id: 'admin', title: this.copy.menuAdmin, description: this.copy.menuAdminCopy, icon: 'shield-checkmark-outline', action: 'route', target: '/admin' },
-        { id: 'signout', title: this.copy.menuSignOut, description: this.copy.menuSignOutCopy, icon: 'log-out-outline', action: 'signout', target: '' },
-      );
+      items.push({ id: 'signout', title: this.copy.menuSignOut, description: this.copy.menuSignOutCopy, icon: 'log-out-outline', action: 'signout', target: '' });
     } else {
       items.push({ id: 'signin', title: this.copy.menuSignIn, description: this.copy.menuSignInCopy, icon: 'log-in-outline', action: 'route', target: '/login' });
     }
     return items;
   }
-  readonly rewardsCatalog = VM2026_REWARDS_CATALOG;
+  rewardsCatalog: RedeemableReward[] = [...VM2026_REWARDS_CATALOG];
+  private rewardsSyncedFromRemote = false;
   redeemedRewardIds: string[] = [];
   savedTotalCount = 0;
   stamps: ProfileStamp[] = [];
@@ -847,6 +855,7 @@ export class Tab4Page implements OnDestroy {
   ionViewWillEnter(): void {
     this.applyAccessibilityPreferences(this.accessibilityPreferencesService.getPreferences());
     this.refreshAppState();
+    void this.syncRewardsFromFirestore();
     const queryMap = this.route.snapshot?.queryParamMap;
     if (queryMap) {
       const rawView = queryMap.get('view');
@@ -856,6 +865,27 @@ export class Tab4Page implements OnDestroy {
       } else {
         this.view = 'profile';
       }
+    }
+  }
+
+  private async syncRewardsFromFirestore(): Promise<void> {
+    if (this.rewardsSyncedFromRemote || !this.fb?.db) return;
+    this.rewardsSyncedFromRemote = true;
+    try {
+      const snap = await getDocs(collection(this.fb.db, 'rewards'));
+      if (snap.empty) return;
+      const items: RedeemableReward[] = [];
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as Partial<RedeemableReward>;
+        if (data.title && data.cost && data.code) {
+          items.push({ ...data, id: data.id ?? docSnap.id } as RedeemableReward);
+        }
+      });
+      if (items.length > 0) {
+        this.rewardsCatalog = items.sort((a, b) => a.cost - b.cost);
+      }
+    } catch {
+      // Offline / rules fallback keeps VM2026_REWARDS_CATALOG active.
     }
   }
 
@@ -889,6 +919,10 @@ export class Tab4Page implements OnDestroy {
   }
 
   handleMenu(item: ProfileMenuItem): void {
+    if (item.id === 'admin' && !this.isAdmin) {
+      return;
+    }
+
     if (item.action === 'view') {
       this.open(item.target as ProfileView);
       return;

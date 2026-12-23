@@ -1,5 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { doc, setDoc } from 'firebase/firestore';
 import { BehaviorSubject } from 'rxjs';
+import { FirebaseService } from './firebase.service';
 
 import { RouteLegDetail, RouteOption } from './navigation.service';
 
@@ -156,6 +158,8 @@ function createInitialState(): PersistedAppState {
 export class AppStateService {
   private readonly storageKey = 'mytravel.app-state.v1';
   private readonly stateSubject = new BehaviorSubject<PersistedAppState>(createInitialState());
+  private readonly fb = inject(FirebaseService);
+  private remoteSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly state$ = this.stateSubject.asObservable();
 
@@ -612,6 +616,41 @@ export class AppStateService {
     if (persistedState !== nextState) {
       this.stateSubject.next(persistedState);
     }
+
+    this.scheduleRemotePreferencesSync(persistedState);
+  }
+
+  private scheduleRemotePreferencesSync(state: PersistedAppState): void {
+    const uid = this.fb?.auth?.currentUser?.uid;
+    if (!uid || !this.fb?.db) {
+      return;
+    }
+    if (this.remoteSyncTimer) {
+      clearTimeout(this.remoteSyncTimer);
+    }
+    this.remoteSyncTimer = setTimeout(() => {
+      this.remoteSyncTimer = null;
+      const activeUid = this.fb?.auth?.currentUser?.uid;
+      if (!activeUid) return;
+      void setDoc(
+        doc(this.fb.db, 'users', activeUid),
+        {
+          preferences: {
+            savedDestinationIds: state.savedDestinationIds ?? [],
+            savedEventIds: state.savedEventIds ?? [],
+            savedPostIds: state.savedPostIds ?? [],
+            savedNoticeIds: state.savedNoticeIds ?? [],
+            followedAuthors: state.followedAuthors ?? [],
+            redeemedRewardIds: state.redeemedRewardIds ?? [],
+            completedVerificationIds: state.completedVerificationIds ?? [],
+          },
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true },
+      ).catch(() => {
+        // Offline / rules fallback keeps optimistic local state intact.
+      });
+    }, 1200);
   }
 
   private loadState(): PersistedAppState {

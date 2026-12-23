@@ -11,6 +11,7 @@ import {
   AccessibilityPreferencesService,
 } from '../services/accessibility-preferences.service';
 import { AppStateService } from '../services/app-state.service';
+import { AuthService, UserProfile } from '../services/auth.service';
 import { Tab4Page } from './tab4.page';
 
 describe('Tab4Page', () => {
@@ -959,6 +960,50 @@ describe('Tab4Page', () => {
     expect(descriptions).toContain('Simpan notis perjalanan di Komuniti untuk akses pantas di sini.');
     expect(descriptions).toContain('Bahasa Melayu (BM) · 2 bantuan kebolehcapaian aktif');
     expect(component.challengeMissions.length).toBe(3);
+  });
+
+  it('shows the admin dashboard menu item only for validated admins', () => {
+    const authService = TestBed.inject(AuthService);
+    const authUser = (authService as unknown as { currentUserSubject: BehaviorSubject<UserProfile | null> }).currentUserSubject;
+
+    authUser.next(null);
+    expect(component.menuItems.some((item) => item.id === 'admin')).toBeFalse();
+
+    authUser.next({
+      uid: 'guest_1',
+      email: null,
+      displayName: 'Guest',
+      initials: 'GT',
+      ecoPoints: 0,
+      isGuest: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      role: 'admin',
+    });
+    expect(component.menuItems.some((item) => item.id === 'admin')).toBeFalse();
+
+    authUser.next({
+      uid: 'user_1',
+      email: 'traveler@example.com',
+      displayName: 'Traveler',
+      initials: 'TR',
+      ecoPoints: 100,
+      isGuest: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      role: 'traveler',
+    });
+    expect(component.menuItems.some((item) => item.id === 'admin')).toBeFalse();
+
+    authUser.next({
+      uid: 'admin_1',
+      email: 'dtkelvin9@gmail.com',
+      displayName: 'Kelvin DT',
+      initials: 'KD',
+      ecoPoints: 150,
+      isGuest: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      role: 'admin',
+    });
+    expect(component.menuItems.some((item) => item.id === 'admin')).toBeTrue();
   });
 
   it('routes privacy and help menu items to dedicated profile sections', () => {

@@ -1,7 +1,7 @@
 import { Component, OnDestroy, ViewChild, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent } from '@ionic/angular';
-import { addDoc, collection } from 'firebase/firestore';
+import { addDoc, collection, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { Subscription } from 'rxjs';
 import {
   AccessibilityPreferencesService,
@@ -536,6 +536,7 @@ export class Tab3Page implements OnDestroy {
   private readonly router = inject(Router);
   private readonly routeSubscription = new Subscription();
   private readonly uiTimeouts = new ManagedTimeouts();
+  private commentsUnsub: Unsubscribe | null = null;
   private pendingPhotoReader: FileReader | null = null;
   private photoSelectionToken = 0;
   private isDestroyed = false;
@@ -721,6 +722,7 @@ export class Tab3Page implements OnDestroy {
 
   ngOnDestroy(): void {
     this.isDestroyed = true;
+    this.unsubscribeComments();
     this.routeSubscription.unsubscribe();
     this.cancelPendingPhotoRead();
     this.uiTimeouts.clearAll();
@@ -902,12 +904,60 @@ export class Tab3Page implements OnDestroy {
     this.selectedPost = post;
     this.detailPhotoIndex = 0;
     this.commentDraft = '';
+    this.subscribeCommentsForPost(post.id);
   }
 
   closePostDetail(): void {
+    this.unsubscribeComments();
     this.selectedPost = null;
     this.detailPhotoIndex = 0;
     this.commentDraft = '';
+  }
+
+  private unsubscribeComments(): void {
+    if (this.commentsUnsub) {
+      this.commentsUnsub();
+      this.commentsUnsub = null;
+    }
+  }
+
+  private subscribeCommentsForPost(postId: string): void {
+    this.unsubscribeComments();
+    if (!this.fb?.db || !postId) return;
+    try {
+      this.commentsUnsub = onSnapshot(
+        collection(this.fb.db, 'community_posts', postId, 'comments'),
+        (snap) => {
+          const remote: CommunityComment[] = [];
+          snap.forEach((docSnap) => {
+            const data = docSnap.data() as Record<string, unknown>;
+            const text = typeof data['text'] === 'string' ? data['text'].trim() : '';
+            if (!text) return;
+            remote.push({
+              id: docSnap.id,
+              author: typeof data['author'] === 'string' ? data['author'] : 'Traveler',
+              initials: typeof data['initials'] === 'string' ? data['initials'] : 'MY',
+              text,
+              time: typeof data['createdAt'] === 'string' ? this.t(this.formatDate(data['createdAt'])) : '',
+              likes: typeof data['likes'] === 'number' ? data['likes'] : 0,
+              liked: false,
+            });
+          });
+          if (remote.length > 0) {
+            const existing = this.postComments[postId] ?? [];
+            const remoteIds = new Set(remote.map((c) => c.id));
+            const localOnly = existing.filter((c) => !remoteIds.has(c.id));
+            this.postComments[postId] = [...localOnly, ...remote];
+            this.persistCommentsLocally();
+          }
+        },
+        () => {
+          // Offline / rules fallback keeps cached comments visible.
+        },
+      );
+    } catch {
+      // Ignore uninitialized Firestore in unit test environments.
+    }
   }
 
   postGalleryImages(post: CommunityPost): string[] {

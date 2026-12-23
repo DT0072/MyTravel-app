@@ -1,3 +1,4 @@
+import { collection, Firestore, getDocs } from 'firebase/firestore';
 import { AppLanguage } from '../../services/accessibility-preferences.service';
 
 type LocalizedText = Record<AppLanguage, string>;
@@ -110,4 +111,25 @@ export function buildVerificationProgress(
     remainingCount: Math.max(totalCount - completedCount, 0),
     nextTask: getNextVerificationTask(completedVerificationIds),
   };
+}
+
+export async function loadVerificationTasksFromFirestore(
+  db: Firestore,
+): Promise<VerificationTaskDefinition[]> {
+  try {
+    const snap = await getDocs(collection(db, 'verification_tasks'));
+    if (snap.empty) {
+      return SEEDED_VERIFICATION_TASKS;
+    }
+    const items: VerificationTaskDefinition[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as Partial<VerificationTaskDefinition>;
+      if (data.title && data.place && data.question) {
+        items.push({ ...data, id: data.id ?? docSnap.id } as VerificationTaskDefinition);
+      }
+    });
+    return items.length > 0 ? items : SEEDED_VERIFICATION_TASKS;
+  } catch {
+    return SEEDED_VERIFICATION_TASKS;
+  }
 }

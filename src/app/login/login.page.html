@@ -253,7 +253,7 @@
           <span>{{ errorMessage }}</span>
         </div>
 
-        <button class="mt-primary auth-submit" type="submit" [disabled]="loading || !isIdentityProofCompleted">
+        <button class="mt-primary auth-submit" type="submit" [disabled]="loading">
           <span>{{ t(copy.verifyContinueAction) }}</span>
         </button>
 
@@ -293,7 +293,7 @@
                 name="password"
                 [(ngModel)]="password"
                 [placeholder]="t(copy.passwordPlaceholder)"
-                autocomplete="current-password"
+                [attr.autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
                 required
               >
               <button
@@ -321,7 +321,7 @@
           <button
             class="mt-primary auth-submit"
             type="submit"
-            [disabled]="loading || (mode === 'register' && !isIdentityProofCompleted)"
+            [disabled]="loading"
           >
             <span *ngIf="!loading">{{ mode === 'signin' ? t(copy.signInAction) : t(copy.registerAction) }}</span>
             <span *ngIf="loading" class="spinner-dot">...</span>

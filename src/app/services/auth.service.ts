@@ -1,10 +1,13 @@
 import { Injectable, inject } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
   GoogleAuthProvider,
   User,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -108,7 +111,16 @@ export class AuthService {
     });
   }
 
+  private assertOnline(): void {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const err = new Error('Network request failed (offline).') as Error & { code: string };
+      err.code = 'auth/network-request-failed';
+      throw err;
+    }
+  }
+
   async login(email: string, pass: string): Promise<UserProfile> {
+    this.assertOnline();
     const cred = await signInWithEmailAndPassword(this.fb.auth, email, pass);
     const profile = await this.fetchOrCreateProfile(cred.user, 'password');
     this.currentUserSubject.next(profile);
@@ -116,6 +128,21 @@ export class AuthService {
   }
 
   async loginWithGoogle(): Promise<UserProfile> {
+    this.assertOnline();
+    if (Capacitor.isNativePlatform()) {
+      const result = await FirebaseAuthentication.signInWithGoogle();
+      const idToken = result.credential?.idToken;
+      if (!idToken) {
+        const err = new Error('Google Sign-In did not return an ID token.') as Error & { code: string };
+        err.code = 'auth/missing-id-token';
+        throw err;
+      }
+      const credential = GoogleAuthProvider.credential(idToken, result.credential?.accessToken);
+      const cred = await signInWithCredential(this.fb.auth, credential);
+      const profile = await this.fetchOrCreateProfile(cred.user, 'google.com');
+      this.currentUserSubject.next(profile);
+      return profile;
+    }
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     const cred = await signInWithPopup(this.fb.auth, provider);
@@ -139,6 +166,7 @@ export class AuthService {
       homeState?: string;
     }
   ): Promise<UserProfile> {
+    this.assertOnline();
     const cred = await createUserWithEmailAndPassword(this.fb.auth, email, pass);
     if (displayName.trim()) {
       await updateProfile(cred.user, { displayName: displayName.trim() });
@@ -184,11 +212,15 @@ export class AuthService {
   async logout(): Promise<void> {
     this.clearGuestUser();
     this.appState.resetState();
+    if (Capacitor.isNativePlatform()) {
+      await FirebaseAuthentication.signOut().catch(() => undefined);
+    }
     await signOut(this.fb.auth);
     this.currentUserSubject.next(null);
   }
 
   async resetPassword(email: string): Promise<void> {
+    this.assertOnline();
     await sendPasswordResetEmail(this.fb.auth, email.trim());
   }
 

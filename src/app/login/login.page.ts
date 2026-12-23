@@ -143,6 +143,34 @@ const LOGIN_COPY = {
   googleAction: { EN: 'Continue with Google', BM: 'Teruskan dengan Google' },
   successLoginGoogle: { EN: 'Signed in with Google!', BM: 'Log masuk dengan Google berjaya!' },
   googlePopupClosed: { EN: 'Google sign-in was cancelled.', BM: 'Log masuk Google dibatalkan.' },
+  googlePopupBlocked: {
+    EN: 'Google sign-in popup was blocked. Please allow popups and try again.',
+    BM: 'Tetingkap timbul log masuk Google disekat. Sila benarkan pop-up dan cuba lagi.',
+  },
+  googleNativeUnsupported: {
+    EN: 'Google sign-in is not yet configured in this iOS app build (missing GoogleService-Info.plist & native OAuth plugin). Please sign in with email/password or continue as guest.',
+    BM: 'Log masuk Google belum dikonfigurasi dalam binaan aplikasi iOS ini. Sila log masuk menggunakan e-mel/kata laluan atau teruskan sebagai tetamu.',
+  },
+  googleDomainError: {
+    EN: 'This app domain is not authorized for Google sign-in in Firebase Console.',
+    BM: 'Domain aplikasi ini tidak dibenarkan untuk log masuk Google dalam Firebase Console.',
+  },
+  googleFailed: {
+    EN: 'Google sign-in failed. Please try again or use email/password.',
+    BM: 'Log masuk Google gagal. Sila cuba lagi atau guna e-mel/kata laluan.',
+  },
+  weakPassword: {
+    EN: 'Password is too weak. Please use at least 8 characters with letters and numbers.',
+    BM: 'Kata laluan terlalu lemah. Sila guna sekurang-kurangnya 8 aksara dengan huruf dan nombor.',
+  },
+  operationNotAllowed: {
+    EN: 'This sign-in method is currently disabled in Firebase Authentication.',
+    BM: 'Kaedah log masuk ini sedang dinyahaktifkan dalam Firebase Authentication.',
+  },
+  userDisabled: {
+    EN: 'This account has been disabled. Please contact support.',
+    BM: 'Akaun ini telah dinyahaktifkan. Sila hubungi sokongan.',
+  },
   missingFields: { EN: 'Please complete all required fields.', BM: 'Sila lengkapkan semua ruangan yang diperlukan.' },
   passwordShort: { EN: 'Password must be at least 8 characters.', BM: 'Kata laluan mestilah sekurang-kurangnya 8 aksara.' },
   authFailed: { EN: 'Invalid email or password. Please try again.', BM: 'E-mel atau kata laluan tidak sah. Sila cuba lagi.' },
@@ -393,8 +421,15 @@ export class LoginPage implements OnInit, OnDestroy {
     try {
       await this.auth.resetPassword(this.email);
       this.showToast(this.t(this.copy.resetEmailSent));
-    } catch {
-      this.errorMessage = this.t(this.copy.invalidEmail);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/network-request-failed' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        this.errorMessage = this.t(this.copy.networkError);
+      } else if (code === 'auth/too-many-requests') {
+        this.errorMessage = this.t(this.copy.tooManyRequests);
+      } else {
+        this.errorMessage = this.t(this.copy.invalidEmail);
+      }
     }
   }
 
@@ -480,7 +515,13 @@ export class LoginPage implements OnInit, OnDestroy {
         this.errorMessage = this.t(this.copy.emailInUse);
       } else if (errorMsg === 'auth/invalid-email') {
         this.errorMessage = this.t(this.copy.invalidEmail);
-      } else if (errorMsg === 'auth/network-request-failed') {
+      } else if (errorMsg === 'auth/weak-password') {
+        this.errorMessage = this.t(this.copy.weakPassword);
+      } else if (errorMsg === 'auth/operation-not-allowed') {
+        this.errorMessage = this.t(this.copy.operationNotAllowed);
+      } else if (errorMsg === 'auth/user-disabled') {
+        this.errorMessage = this.t(this.copy.userDisabled);
+      } else if (errorMsg === 'auth/network-request-failed' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
         this.errorMessage = this.t(this.copy.networkError);
       } else if (errorMsg === 'auth/too-many-requests') {
         this.errorMessage = this.t(this.copy.tooManyRequests);
@@ -509,13 +550,24 @@ export class LoginPage implements OnInit, OnDestroy {
         void this.router.navigate(['/tabs/tab4']);
       }, 500);
     } catch (err: unknown) {
-      const errorMsg = (err as { code?: string })?.code || '';
-      if (errorMsg === 'auth/popup-closed-by-user') {
+      const errorCode = (err as { code?: string })?.code || '';
+      const errorText = (err as { message?: string })?.message || '';
+      const isCancelled =
+        errorCode === 'auth/popup-closed-by-user'
+        || errorCode === 'auth/cancelled-popup-request'
+        || /cancel/i.test(errorText);
+      if (errorCode === 'auth/native-google-not-configured' || errorCode === 'auth/operation-not-supported-in-this-environment') {
+        this.errorMessage = this.t(this.copy.googleNativeUnsupported);
+      } else if (isCancelled) {
         this.errorMessage = this.t(this.copy.googlePopupClosed);
-      } else if (errorMsg === 'auth/network-request-failed') {
+      } else if (errorCode === 'auth/popup-blocked') {
+        this.errorMessage = this.t(this.copy.googlePopupBlocked);
+      } else if (errorCode === 'auth/unauthorized-domain') {
+        this.errorMessage = this.t(this.copy.googleDomainError);
+      } else if (errorCode === 'auth/network-request-failed' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
         this.errorMessage = this.t(this.copy.networkError);
       } else {
-        this.errorMessage = this.t(this.copy.authFailed);
+        this.errorMessage = this.t(this.copy.googleFailed);
       }
     } finally {
       this.loading = false;

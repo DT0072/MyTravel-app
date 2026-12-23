@@ -6,8 +6,8 @@
 }
 
 ion-tab-bar {
-  min-height: calc(var(--mt-tabbar-height) + env(safe-area-inset-bottom));
-  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  min-height: calc(var(--mt-tabbar-height) + var(--mt-safe-bottom));
+  padding: 10px 10px calc(10px + var(--mt-safe-bottom));
   border: 0;
   background: transparent;
   box-shadow: none;

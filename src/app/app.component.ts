@@ -120,6 +120,10 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     if (typeof document === 'undefined') return;
     const splash = document.getElementById('mt-launch-splash');
     if (!splash) return;
+    if (document.documentElement.classList.contains('mt-android-native')) {
+      splash.remove();
+      return;
+    }
     this.ngZone.runOutsideAngular(() => {
       const hide = () => {
         splash.classList.add('mt-splash-hide');

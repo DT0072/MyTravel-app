@@ -52,7 +52,9 @@ html, body {
   --mt-card: rgba(255, 255, 255, 0.95);
   --mt-shadow: 0 8px 22px rgba(5, 24, 65, 0.1);
   --mt-topbar-inset: clamp(16px, 4.5vw, 20px);
-  --mt-topbar-offset: max(20px, calc(env(safe-area-inset-top) + 8px));
+  --mt-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --mt-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --mt-topbar-offset: max(20px, calc(var(--mt-safe-top) + 8px));
   --mt-floating-tabbar-height: 64px;
   --mt-floating-tabbar-bottom-offset: 12px;
   --mt-floating-tabbar-shell-padding: 44px;
@@ -61,7 +63,7 @@ html, body {
       var(--mt-floating-tabbar-height)
       + var(--mt-floating-tabbar-bottom-offset)
       + var(--mt-floating-tabbar-shell-padding)
-      + env(safe-area-inset-bottom)
+      + var(--mt-safe-bottom)
     );
   --mt-text-scale: 1;
   --mt-copy-line-height: 1.47;
@@ -236,7 +238,7 @@ ion-content::part(scroll)::-webkit-scrollbar {
 }
 
 .home-hero {
-  height: calc(350px + env(safe-area-inset-top)) !important;
+  height: calc(350px + var(--mt-safe-top)) !important;
   touch-action: pan-y;
 }
 
@@ -786,7 +788,7 @@ ion-tab-bar {
   --border: none;
   --color: transparent;
   position: fixed !important;
-  bottom: max(var(--mt-floating-tabbar-bottom-offset), calc(env(safe-area-inset-bottom) - 10px)) !important;
+  bottom: max(var(--mt-floating-tabbar-bottom-offset), calc(var(--mt-safe-bottom) - 10px)) !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
   transform-origin: center bottom !important;
@@ -1028,7 +1030,7 @@ input, select, textarea, button { min-width: 0; }
 @media (max-width: 359px) {
   :root {
     --mt-topbar-inset: 18px;
-    --mt-topbar-offset: max(20px, calc(env(safe-area-inset-top) + 16px));
+    --mt-topbar-offset: max(20px, calc(var(--mt-safe-top) + 16px));
   }
   .home-topbar .mt-brand { width: auto; max-width: clamp(118px, calc(118px * var(--mt-text-scale)), 146px); height: clamp(38px, calc(38px * var(--mt-text-scale)), 46px); }
   .home-topbar .mt-wordmark { font-size: clamp(17px, calc(17px * var(--mt-text-scale)), 20px); }
@@ -1200,7 +1202,7 @@ input, select, textarea, button { min-width: 0; }
     padding:
       var(--mt-topbar-offset)
       max(24px, calc((100% - 500px) / 2))
-      max(140px, calc(env(safe-area-inset-bottom) + 48px)) !important;
+      max(140px, calc(var(--mt-safe-bottom) + 48px)) !important;
   }
   .mt-screen.nav-screen.results-active {
     width: 100% !important;
@@ -3168,7 +3170,7 @@ input, select, textarea, button { min-width: 0; }
 }
 .mt-offline-banner {
   position: fixed;
-  top: max(10px, env(safe-area-inset-top));
+  top: max(10px, var(--mt-safe-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -3659,7 +3661,7 @@ html.mt-reduce-motion .mt-glass-press {
 @media (max-width: 819px) {
   .detail-backdrop {
     align-items: flex-end !important;
-    padding: 12px 10px max(16px, env(safe-area-inset-bottom)) !important;
+    padding: 12px 10px max(16px, var(--mt-safe-bottom)) !important;
   }
 
   .xhs-modal {

@@ -17,9 +17,11 @@
   <link rel="icon" type="image/png" href="assets/icon/favicon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icon/apple-touch-icon.png" />
-  <link rel="preload" as="image" href="assets/App-logo.png" fetchpriority="high" />
+  <link rel="preload" as="image" href="assets/App-Logo.png" fetchpriority="high" />
+  <script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android'){document.documentElement.classList.add('mt-android-native');}</script>
   <style>
-    #mt-launch-splash{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom);background:radial-gradient(circle at 20% 18%,rgba(14,165,233,.32),transparent 48%),radial-gradient(circle at 82% 80%,rgba(37,99,235,.34),transparent 52%),linear-gradient(160deg,#041038 0%,#061957 48%,#0a328c 100%);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;transition:opacity .32s cubic-bezier(.22,1,.36,1),transform .32s cubic-bezier(.22,1,.36,1);will-change:opacity,transform}
+    html.mt-android-native #mt-launch-splash{display:none!important}
+    #mt-launch-splash{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--safe-area-inset-top,env(safe-area-inset-top,0px)) 24px var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));background:radial-gradient(circle at 20% 18%,rgba(14,165,233,.32),transparent 48%),radial-gradient(circle at 82% 80%,rgba(37,99,235,.34),transparent 52%),linear-gradient(160deg,#041038 0%,#061957 48%,#0a328c 100%);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;transition:opacity .32s cubic-bezier(.22,1,.36,1),transform .32s cubic-bezier(.22,1,.36,1);will-change:opacity,transform}
     #mt-launch-splash.mt-splash-hide{opacity:0;transform:scale(1.035);pointer-events:none}
     .mt-splash-card{display:flex;flex-direction:column;align-items:center;text-align:center;animation:mtSplashIn .48s cubic-bezier(.22,1,.36,1) both}
     .mt-splash-emblem{width:92px;height:92px;border-radius:26px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(255,255,255,.26),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.38);box-shadow:0 20px 44px rgba(2,9,32,.42),inset 0 1px 1px rgba(255,255,255,.55);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);margin-bottom:20px}

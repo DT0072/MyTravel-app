@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MyTravel</string>
+    <string name="title_activity_main">MyTravel</string>
+    <string name="package_name">com.kelvindt.mytravel.app</string>
+    <string name="custom_url_scheme">com.kelvindt.mytravel.app</string>
+</resources>

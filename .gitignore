@@ -77,3 +77,4 @@ Thumbs.db
 
 # Native Firebase config (keep local; remove if tracking in a private repo)
 ios/App/App/GoogleService-Info.plist
+android/app/google-services.json

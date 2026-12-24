@@ -5,7 +5,7 @@ const CORE_PRECACHE_URLS = [
   '/index.html',
   '/manifest.webmanifest',
   '/assets/mytravel/firestore-seed.json',
-  '/assets/App-logo.png',
+  '/assets/App-Logo.png',
   '/assets/mytravel/wira-wave.webp',
   '/assets/mytravel/wira-walk.webp',
   '/assets/mytravel/manja-cheer.webp',
